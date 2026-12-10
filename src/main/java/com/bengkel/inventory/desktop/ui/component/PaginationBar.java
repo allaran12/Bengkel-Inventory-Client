@@ -22,6 +22,7 @@ public class PaginationBar extends JPanel {
     private int totalPages;
     private int size = 20;
     private long totalElements;
+    private boolean updatingPageSize;
 
     public PaginationBar() {
         super(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
@@ -32,6 +33,9 @@ public class PaginationBar extends JPanel {
         previous.addActionListener(event -> changePage(currentPage - 1));
         next.addActionListener(event -> changePage(currentPage + 1));
         pageSize.addActionListener(event -> {
+            if (updatingPageSize) {
+                return;
+            }
             size = (Integer) pageSize.getSelectedItem();
             changePage(0);
         });
@@ -50,7 +54,12 @@ public class PaginationBar extends JPanel {
         this.size = Math.max(1, pageSize);
         this.totalElements = Math.max(0, totalElements);
         this.totalPages = Math.max(0, totalPages);
-        this.pageSize.setSelectedItem(this.size);
+        updatingPageSize = true;
+        try {
+            this.pageSize.setSelectedItem(this.size);
+        } finally {
+            updatingPageSize = false;
+        }
         updateLabels();
     }
 

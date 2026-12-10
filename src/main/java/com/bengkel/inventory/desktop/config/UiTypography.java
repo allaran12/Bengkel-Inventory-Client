@@ -14,6 +14,11 @@ public final class UiTypography {
     public static final Font SMALL = font(12, Font.PLAIN);
     public static final Font STAT = font(26, Font.BOLD);
     public static final Font TOTAL = font(22, Font.BOLD);
+    public static final Font SIDEBAR_TITLE = font(15, Font.BOLD);
+    public static final Font SIDEBAR_GROUP = font(11, Font.BOLD);
+    public static final Font SIDEBAR_CAPTION = font(11, Font.PLAIN);
+    public static final Font LOGIN_TITLE = font(20, Font.BOLD);
+    public static final Font EMPTY_ICON = font(48, Font.PLAIN);
 
     private UiTypography() {
     }

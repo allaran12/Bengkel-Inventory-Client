@@ -74,6 +74,10 @@ public class ApiClient {
         return request("PUT", path, body, responseType, config.requestTimeout()).data();
     }
 
+    public <T> T patch(String path, Object body, TypeReference<ApiResponse<T>> responseType) {
+        return request("PATCH", path, body, responseType, config.requestTimeout()).data();
+    }
+
     private <T> ApiResponse<T> request(String method, String path, Object body,
             TypeReference<ApiResponse<T>> responseType, Duration timeout) {
         HttpRequest.Builder request = HttpRequest.newBuilder(resolve(path))

@@ -2,6 +2,8 @@ package com.bengkel.inventory.desktop.ui.category;
 
 import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.api.CategoryApi;
+import com.bengkel.inventory.desktop.event.AppEventBus;
+import com.bengkel.inventory.desktop.ui.component.LoadingDelay;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -54,6 +56,7 @@ public class CategoryListPanel extends BasePagePanel {
     private final CategoryTableModel tableModel = new CategoryTableModel();
     private final JTable table = new JTable(tableModel);
     private final PaginationBar pagination = new PaginationBar();
+    private final LoadingDelay loadingDelay = new LoadingDelay(300);
     private final JComboBox<StatusOption> statusFilter = new JComboBox<>(new StatusOption[]{
         new StatusOption("Aktif", "ACTIVE"), new StatusOption("Nonaktif", "INACTIVE"), new StatusOption("Semua", "ALL")});
     private final JTextField searchField = new JTextField(25);
@@ -74,7 +77,15 @@ public class CategoryListPanel extends BasePagePanel {
         searchTimer = new Timer(350, event -> load(0));
         searchTimer.setRepeats(false);
         buildPage();
-        load(0);
+    }
+
+    @Override protected boolean isAffected(AppEventBus.DataChanged event) {
+        return event.jenis() == AppEventBus.Kind.CATEGORY;
+    }
+
+    @Override public void onPageShown() {
+        consumeDataStale();
+        load(page);
     }
 
     private void buildPage() {
@@ -136,6 +147,7 @@ public class CategoryListPanel extends BasePagePanel {
         states.add(tableScroll, "table");
         states.add(new EmptyStatePanel("Kategori belum ditemukan",
                 "Periksa pencarian dan filter, atau tambahkan kategori baru.", "Tambah Kategori", () -> editCategory(null)), "empty");
+        ((CardLayout) states.getLayout()).show(states, "table");
         setContent(states);
         pagination.setOnPageChanged((nextPage, nextSize) -> {
             size = nextSize;
@@ -155,16 +167,22 @@ public class CategoryListPanel extends BasePagePanel {
     private void load(int requestedPage) {
         page = requestedPage;
         int sequence = ++requestSequence;
-        ((CardLayout) states.getLayout()).show(states, "loading");
-        setFooter(null);
+        long loadingToken = loadingDelay.begin(() -> {
+            if (sequence == requestSequence) {
+                ((CardLayout) states.getLayout()).show(states, "loading");
+                setFooter(null);
+            }
+        });
         StatusOption selectedStatus = (StatusOption) statusFilter.getSelectedItem();
         String status = selectedStatus == null ? "ACTIVE" : selectedStatus.value();
         String nama = searchField.getText().trim();
         int requestedSize = size;
         String requestedSort = sort;
         new SwingTask<>(() -> categoryApi.findAll(nama, status, requestedPage, requestedSize, requestedSort), result -> {
+            loadingDelay.cancel(loadingToken);
             if (sequence == requestSequence) showResults(result);
         }, throwable -> {
+            loadingDelay.cancel(loadingToken);
             if (sequence == requestSequence) showError(throwable);
         }, () -> { }).execute();
     }
@@ -212,7 +230,7 @@ public class CategoryListPanel extends BasePagePanel {
 
     private void editCategory(CategoryDto category) {
         new CategoryDialog(category, saved -> {
-            load(0);
+            AppEventBus.publish(AppEventBus.Kind.CATEGORY);
             Toast.show(SwingUtilities.getWindowAncestor(this) instanceof javax.swing.JFrame frame
                     ? frame.getLayeredPane() : getRootPane().getLayeredPane(),
                     category == null ? "Kategori berhasil ditambahkan." : "Kategori berhasil diperbarui.", Toast.Type.SUCCESS);
@@ -229,7 +247,7 @@ public class CategoryListPanel extends BasePagePanel {
             return;
         }
         new SwingTask<>(() -> categoryApi.update(category.id(), category.namaKategori(), nextStatus), result -> {
-            load(page);
+            AppEventBus.publish(AppEventBus.Kind.CATEGORY);
             Toast.show(getRootPane().getLayeredPane(), activate ? "Kategori diaktifkan." : "Kategori dinonaktifkan.", Toast.Type.SUCCESS);
         }, throwable -> showError(throwable), () -> { }).execute();
     }

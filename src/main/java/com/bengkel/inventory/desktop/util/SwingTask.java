@@ -7,6 +7,8 @@ import javax.swing.SwingWorker;
 
 public class SwingTask<T> extends SwingWorker<T, Void> {
 
+    private static final System.Logger LOGGER = System.getLogger(SwingTask.class.getName());
+
     private final Callable<T> task;
     private final Consumer<T> onSuccess;
     private final Consumer<Throwable> onError;
@@ -30,11 +32,26 @@ public class SwingTask<T> extends SwingWorker<T, Void> {
             onSuccess.accept(get());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            onError.accept(exception);
+            reportError(exception);
         } catch (ExecutionException exception) {
-            onError.accept(exception.getCause());
+            reportError(exception.getCause());
+        } catch (RuntimeException exception) {
+            LOGGER.log(System.Logger.Level.ERROR, "Gagal memproses hasil tugas UI", exception);
+            reportError(exception);
         } finally {
-            onFinally.run();
+            try {
+                onFinally.run();
+            } catch (RuntimeException exception) {
+                LOGGER.log(System.Logger.Level.ERROR, "Gagal menyelesaikan tugas UI", exception);
+            }
+        }
+    }
+
+    private void reportError(Throwable throwable) {
+        try {
+            onError.accept(throwable);
+        } catch (RuntimeException exception) {
+            LOGGER.log(System.Logger.Level.ERROR, "Gagal menampilkan error tugas UI", exception);
         }
     }
 }

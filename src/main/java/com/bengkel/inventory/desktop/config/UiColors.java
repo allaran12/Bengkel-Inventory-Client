@@ -10,6 +10,9 @@ public final class UiColors {
     public static final Color SIDEBAR_BG = Color.decode("#16324F");
     public static final Color SIDEBAR_TEXT = Color.decode("#E6EDF5");
     public static final Color SIDEBAR_ACTIVE = PRIMARY;
+    public static final Color SIDEBAR_GROUP = Color.decode("#9FB3C8");
+    public static final Color SIDEBAR_HOVER = new Color(255, 255, 255, 20);
+    public static final Color SIDEBAR_MUTED = new Color(230, 237, 245, 190);
     public static final Color BG_APP = Color.decode("#F5F7FA");
     public static final Color BG_SURFACE = Color.WHITE;
     public static final Color BORDER = Color.decode("#D9DEE4");
@@ -22,6 +25,12 @@ public final class UiColors {
     public static final Color LOW_STOCK_BG = Color.decode("#FFF3C4");
     public static final Color DANGER = Color.decode("#A1271E");
     public static final Color DANGER_BG = Color.decode("#FDE4E1");
+    public static final Color DANGER_BORDER = Color.decode("#F0A49B");
+    public static final Color PROFILE_HOVER = Color.decode("#F5F7FA");
+    public static final Color ON_PRIMARY = Color.WHITE;
+    public static final Color SHADOW = new Color(15, 23, 42, 14);
+    public static final Color CARD_BORDER = Color.decode("#E8ECF0");
+    public static final Color DRAWER_DIMMER = new Color(0, 0, 0, 87);
     public static final Color INFO = PRIMARY;
     public static final Color INFO_BG = PRIMARY_SOFT;
     public static final Color INACTIVE = TEXT_SECONDARY;

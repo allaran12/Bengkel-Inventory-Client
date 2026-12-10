@@ -2,7 +2,6 @@ package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
 import java.awt.Component;
-import java.awt.FlowLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -38,15 +37,15 @@ public class StockBadgeRenderer extends JLabel implements TableCellRenderer {
     public record StockStatus(int stock, int minimum, boolean lowStock, boolean active) {
         public String label() {
             if (!active) {
-                return "— Nonaktif";
+                return "Nonaktif";
             }
             if (stock == 0) {
-                return "✕ Habis";
+                return "Habis";
             }
             if (lowStock) {
-                return "! Stok Rendah";
+                return "Stok Rendah";
             }
-            return "✓ Aman";
+            return "Aman";
         }
 
         public java.awt.Color foreground() {

@@ -33,6 +33,8 @@ public class MoneyField extends JPanel {
         }
         if (value.contains(",")) {
             value = value.replace(".", "").replace(',', '.');
+        } else if (value.matches("\\d{1,3}(\\.\\d{3})+")) {
+            value = value.replace(".", "");
         }
         return new BigDecimal(value);
     }

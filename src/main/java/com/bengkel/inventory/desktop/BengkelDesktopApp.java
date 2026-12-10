@@ -26,6 +26,8 @@ public final class BengkelDesktopApp {
     }
 
     public static void main(String[] args) {
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
         EventQueue.invokeLater(() -> new BengkelDesktopApp().start());
     }
 
@@ -51,7 +53,7 @@ public final class BengkelDesktopApp {
             MessageDialog.error(null, "Konfigurasi client tidak dapat dibaca.");
             return;
         }
-        LoginFrame loginFrame = new LoginFrame(authApi, session, config, apiClient, this::showMain);
+        LoginFrame loginFrame = new LoginFrame(authApi, session, this::showMain);
         activeFrame = loginFrame;
         loginFrame.setVisible(true);
     }
