@@ -78,6 +78,28 @@ public class ApiClient {
         return request("PATCH", path, body, responseType, config.requestTimeout()).data();
     }
 
+    public String getText(String path, Duration timeout) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(resolve(path)).timeout(timeout)
+                .header("Accept", "text/csv").GET();
+        String token = session.token();
+        if (token != null && !token.isBlank()) request.header("Authorization", "Bearer " + token);
+        try {
+            HttpResponse<String> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
+            if (response.statusCode() == 401) { session.clear(); onUnauthorized.run(); }
+            if (response.statusCode() < 200 || response.statusCode() >= 300) throw error(response.statusCode(), response.body());
+            return response.body();
+        } catch (HttpTimeoutException exception) {
+            throw new ApiException("TIMEOUT", "Server tidak merespons. Coba lagi.", exception);
+        } catch (IOException exception) {
+            if (hasCause(exception, ConnectException.class)) throw new ApiException("CONNECTION_FAILED",
+                    "Tidak dapat terhubung ke server. Pastikan aplikasi server berjalan.", exception);
+            throw new ApiException("CONNECTION_FAILED", "Tidak dapat terhubung ke server.", exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ApiException("REQUEST_INTERRUPTED", "Permintaan dibatalkan.", exception);
+        }
+    }
+
     private <T> ApiResponse<T> request(String method, String path, Object body,
             TypeReference<ApiResponse<T>> responseType, Duration timeout) {
         HttpRequest.Builder request = HttpRequest.newBuilder(resolve(path))

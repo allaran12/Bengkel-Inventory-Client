@@ -29,16 +29,22 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
+import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -114,6 +120,7 @@ public class StockMovementPanel extends BasePagePanel {
         filters.add(new JLabel("Periode")); filters.add(startDate); filters.add(new JLabel("–")); filters.add(endDate);
         filters.add(productFilter); filters.add(categoryFilter); filters.add(typeFilter);
         JButton apply = new JButton("Tampilkan"); apply.addActionListener(event -> load(0)); filters.add(apply);
+        JButton export = new JButton("Ekspor CSV"); export.addActionListener(event -> exportCsv()); filters.add(export);
         setFilter(filters);
 
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); table.setFillsViewportHeight(true);
@@ -167,6 +174,35 @@ public class StockMovementPanel extends BasePagePanel {
                 requestedPage, requestedSize, sort), result -> {
             loadingDelay.cancel(token); if (sequence == requestSequence) showResults(result);
         }, error -> { loadingDelay.cancel(token); if (sequence == requestSequence) showError(error); }, () -> { }).execute();
+    }
+
+    private void exportCsv() {
+        ProductDto product = productFilter.getSelectedProduct();
+        CategoryOption category = (CategoryOption) categoryFilter.getSelectedItem();
+        TypeOption type = (TypeOption) typeFilter.getSelectedItem();
+        LocalDate from = startDate.getDate(), to = endDate.getDate();
+        if (from != null && to != null && to.isBefore(from)) {
+            JOptionPane.showMessageDialog(this, "Tanggal akhir tidak boleh lebih awal dari tanggal mulai.",
+                    "Periode tidak valid", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(Path.of("laporan-mutasi-stok-" + LocalDate.now() + ".csv").toFile());
+        chooser.setFileFilter(new FileNameExtensionFilter("CSV (*.csv)", "csv"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        Path selected = chooser.getSelectedFile().toPath();
+        if (!selected.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".csv"))
+            selected = selected.resolveSibling(selected.getFileName() + ".csv");
+        Path target = selected;
+        new SwingTask<>(() -> {
+            String csv = stockApi.exportMovements(product == null ? null : product.id(),
+                    category == null ? null : category.id(), type == null ? null : type.value(),
+                    from == null ? null : from.toString(), to == null ? null : to.toString());
+            Files.writeString(target, csv, StandardCharsets.UTF_8);
+            return target;
+        }, saved -> JOptionPane.showMessageDialog(this, "CSV tersimpan: " + saved,
+                "Ekspor selesai", JOptionPane.INFORMATION_MESSAGE),
+                error -> showError(error), () -> { }).execute();
     }
 
     private void showResults(PageDto<StockMovementDto> result) {
