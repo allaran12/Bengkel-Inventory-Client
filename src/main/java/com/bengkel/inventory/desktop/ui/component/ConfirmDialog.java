@@ -18,6 +18,10 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 public final class ConfirmDialog {
 
@@ -25,6 +29,16 @@ public final class ConfirmDialog {
     }
 
     public static boolean confirm(java.awt.Component parent, String title, String detail, String confirmLabel, boolean danger) {
+        return confirm(parent, title, detail, confirmLabel, danger, null);
+    }
+
+    public static boolean confirmTyped(java.awt.Component parent, String title, String detail,
+            String confirmLabel, String requiredText) {
+        return confirm(parent, title, detail, confirmLabel, true, requiredText);
+    }
+
+    private static boolean confirm(java.awt.Component parent, String title, String detail, String confirmLabel,
+            boolean danger, String requiredText) {
         Frame owner = javax.swing.JOptionPane.getFrameForComponent(parent);
         JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
@@ -39,6 +53,27 @@ public final class ConfirmDialog {
         boolean[] confirmed = {false};
         JButton cancel = new JButton("Batal");
         JButton confirm = new JButton(confirmLabel);
+        JTextField input = new JTextField();
+        if (requiredText != null) {
+            JPanel prompt = new JPanel(new BorderLayout(0, UiSpacing.SM));
+            prompt.setOpaque(false);
+            JLabel label = new JLabel("Ketik " + requiredText + " untuk melanjutkan.");
+            label.setLabelFor(input);
+            prompt.add(message, BorderLayout.NORTH);
+            JPanel entry = new JPanel(new BorderLayout(0, UiSpacing.XS));
+            entry.setOpaque(false);
+            entry.add(label, BorderLayout.NORTH);
+            entry.add(input, BorderLayout.CENTER);
+            prompt.add(entry, BorderLayout.CENTER);
+            content.add(prompt, BorderLayout.CENTER);
+            confirm.setEnabled(false);
+            input.getDocument().addDocumentListener(new DocumentListener() {
+                @Override public void insertUpdate(DocumentEvent event) { update(); }
+                @Override public void removeUpdate(DocumentEvent event) { update(); }
+                @Override public void changedUpdate(DocumentEvent event) { update(); }
+                private void update() { confirm.setEnabled(requiredText.equals(input.getText())); }
+            });
+        }
         if (danger) {
             confirm.setBackground(UiColors.DANGER);
             confirm.setForeground(java.awt.Color.WHITE);
@@ -66,6 +101,7 @@ public final class ConfirmDialog {
         });
         dialog.pack();
         dialog.setLocationRelativeTo(parent);
+        if (danger) SwingUtilities.invokeLater((requiredText == null ? cancel : input)::requestFocusInWindow);
         dialog.setVisible(true);
         return confirmed[0];
     }

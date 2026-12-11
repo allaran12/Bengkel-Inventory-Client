@@ -17,7 +17,6 @@ import javax.swing.UIManager;
 
 public final class BengkelDesktopApp {
 
-    private ClientConfig config;
     private UserSession session;
     private ApiClient apiClient;
     private AuthApi authApi;
@@ -37,11 +36,7 @@ public final class BengkelDesktopApp {
             FlatLaf.registerCustomDefaultsSource("com.bengkel.inventory.desktop.theme");
             UIManager.setLookAndFeel(new BengkelLaf());
             TableStyle.installDefaults();
-            config = ClientConfig.load();
-            session = new UserSession();
-            apiClient = new ApiClient(config, session, this::sessionExpired);
-            authApi = new AuthApi(apiClient);
-            showLogin();
+            startSession(ClientConfig.load());
         } catch (IOException | RuntimeException | javax.swing.UnsupportedLookAndFeelException exception) {
             MessageDialog.error(null, "Aplikasi tidak dapat dimulai. Periksa konfigurasi client.properties.");
         }
@@ -49,29 +44,38 @@ public final class BengkelDesktopApp {
 
     private void showLogin() {
         closeActiveFrame();
-        try {
-            config = ClientConfig.load();
-        } catch (IOException exception) {
-            MessageDialog.error(null, "Konfigurasi client tidak dapat dibaca.");
-            return;
-        }
-        LoginFrame loginFrame = new LoginFrame(authApi, session, this::showMain);
+        LoginFrame loginFrame = new LoginFrame(authApi, apiClient, session, this::showMain, this::applySettings);
         activeFrame = loginFrame;
         loginFrame.setVisible(true);
     }
 
     private void showMain(AuthApi.LoginData login) {
         closeActiveFrame();
-        MainFrame mainFrame = new MainFrame(authApi, apiClient, session, login, ignored -> showLogin());
+        MainFrame mainFrame = new MainFrame(authApi, apiClient, session, login,
+                ignored -> startSession(apiClient.config()));
         activeFrame = mainFrame;
         mainFrame.setVisible(true);
     }
 
-    private void sessionExpired() {
-        EventQueue.invokeLater(() -> {
+    private void applySettings(ClientConfig updated) {
+        if (apiClient.config().baseUri().equals(updated.baseUri())) {
+            apiClient.updateTimeouts(updated);
+        } else {
+            startSession(updated);
+        }
+    }
+
+    private void startSession(ClientConfig config) {
+        if (session != null) session.clear();
+        UserSession current = new UserSession();
+        session = current;
+        apiClient = new ApiClient(config, current, () -> EventQueue.invokeLater(() -> {
+            if (session != current || activeFrame instanceof LoginFrame) return;
+            startSession(apiClient.config());
             MessageDialog.error(activeFrame, "Sesi berakhir, silakan masuk kembali.");
-            showLogin();
-        });
+        }));
+        authApi = new AuthApi(apiClient);
+        showLogin();
     }
 
     private void closeActiveFrame() {

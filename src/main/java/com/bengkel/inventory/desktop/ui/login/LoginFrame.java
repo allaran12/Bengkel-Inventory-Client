@@ -1,7 +1,9 @@
 package com.bengkel.inventory.desktop.ui.login;
 
+import com.bengkel.inventory.desktop.api.ApiClient;
 import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.api.AuthApi;
+import com.bengkel.inventory.desktop.config.ClientConfig;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -45,12 +47,18 @@ public class LoginFrame extends JFrame {
     private final JPanel errorBanner = new JPanel(new BorderLayout(UiSpacing.SM, 0));
     private final JLabel error = new JLabel();
     private final JButton submit = new JButton("Login");
+    private final JButton settings = new JButton("Pengaturan server");
 
-    public LoginFrame(AuthApi authApi, UserSession session, Consumer<AuthApi.LoginData> onLogin) {
+    public LoginFrame(AuthApi authApi, ApiClient apiClient, UserSession session, Consumer<AuthApi.LoginData> onLogin,
+            Consumer<ClientConfig> onSettings) {
         super("Login — Inventaris Bengkel");
         this.authApi = authApi;
         this.session = session;
         this.onLogin = onLogin;
+        settings.setForeground(UiColors.PRIMARY);
+        settings.setFont(UiTypography.SMALL);
+        settings.putClientProperty("JButton.buttonType", "borderless");
+        settings.addActionListener(event -> new ServerSettingsDialog(this, apiClient.config(), onSettings).setVisible(true));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(UiSpacing.LOGIN_WINDOW_MIN_WIDTH, UiSpacing.LOGIN_WINDOW_MIN_HEIGHT));
         setSize(UiSpacing.LOGIN_WINDOW_WIDTH, UiSpacing.LOGIN_WINDOW_HEIGHT);
@@ -140,6 +148,9 @@ public class LoginFrame extends JFrame {
         submit.addActionListener(event -> login());
         form.add(submit, c);
 
+        c.gridy++; c.insets = new Insets(UiSpacing.SM, 0, 0, 0);
+        c.fill = GridBagConstraints.NONE;
+        form.add(settings, c);
         c.gridy++; c.weighty = 1; c.fill = GridBagConstraints.BOTH;
         JPanel spacer = new JPanel();
         spacer.setOpaque(false);
@@ -162,6 +173,7 @@ public class LoginFrame extends JFrame {
     }
 
     private void login() {
+        if (!submit.isEnabled()) return;
         String user = username.getText().trim();
         String pass = new String(password.getPassword());
         if (user.isBlank() || pass.isBlank()) {
@@ -188,6 +200,7 @@ public class LoginFrame extends JFrame {
     private void setBusy(boolean busy) {
         username.setEnabled(!busy); password.setEnabled(!busy);
         submit.setEnabled(!busy);
+        settings.setEnabled(!busy);
         submit.setText(busy ? "Memproses…" : "Login");
     }
 

@@ -242,12 +242,18 @@ public final class DashboardPanel extends BasePagePanel {
                 UiSpacing.DASHBOARD_CARD_PADDING, UiSpacing.DASHBOARD_CARD_PADDING));
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         IconBadge badge = new IconBadge("com/bengkel/inventory/desktop/icons/" + icon,
-                UiSpacing.DASHBOARD_ICON_SIZE, UiSpacing.DASHBOARD_ICON_BADGE_SIZE, UiSpacing.CARD_RADIUS,
+                UiSpacing.DASHBOARD_ICON_SIZE, UiSpacing.DASHBOARD_ICON_BADGE_SIZE, UiSpacing.BUTTON_RADIUS,
                 badgeBackground, accent);
         badge.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel label = new JLabel(title);
         label.setFont(UiTypography.SMALL); label.setForeground(UiColors.TEXT_SECONDARY);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel heading = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        heading.setOpaque(false);
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+        heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiSpacing.DASHBOARD_ICON_BADGE_SIZE));
+        heading.add(badge);
+        heading.add(Box.createHorizontalStrut(UiSpacing.SM));
+        heading.add(label);
         JLabel amount = new JLabel(value);
         amount.setFont(UiTypography.STAT); amount.setForeground((title.equals("Stok Rendah") && summary.jumlahStokRendah() > 0)
                 || (title.equals("Stok Habis") && summary.jumlahStokHabis() > 0) ? accent : UiColors.TEXT_PRIMARY);
@@ -257,8 +263,7 @@ public final class DashboardPanel extends BasePagePanel {
         JLabel detail = new JLabel(caption);
         detail.setFont(UiTypography.SMALL); detail.setForeground(UiColors.TEXT_SECONDARY);
         detail.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(badge); card.add(Box.createVerticalStrut(UiSpacing.SM)); card.add(label);
-        card.add(Box.createVerticalStrut(UiSpacing.XS)); card.add(amount); card.add(detail);
+        card.add(heading); card.add(Box.createVerticalStrut(UiSpacing.XS)); card.add(amount); card.add(detail);
         card.setPreferredSize(new Dimension(0, UiSpacing.DASHBOARD_CARD_HEIGHT));
         card.setToolTipText(title.equals("Estimasi Keuntungan") ? "Penjualan dikurangi harga modal saat transaksi" : title);
         card.addMouseListener(new java.awt.event.MouseAdapter() {

@@ -1,0 +1,383 @@
+package com.bengkel.inventory.desktop.ui.profile;
+
+import com.bengkel.inventory.desktop.api.ApiClient;
+import com.bengkel.inventory.desktop.api.ApiException;
+import com.bengkel.inventory.desktop.api.AuthApi;
+import com.bengkel.inventory.desktop.api.BackupApi;
+import com.bengkel.inventory.desktop.config.BackupHistory;
+import com.bengkel.inventory.desktop.config.ClientConfig;
+import com.bengkel.inventory.desktop.config.UiColors;
+import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.config.UiTypography;
+import com.bengkel.inventory.desktop.dto.BackupDto;
+import com.bengkel.inventory.desktop.ui.component.ConfirmDialog;
+import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.util.DateFormatter;
+import com.bengkel.inventory.desktop.util.ImageUtil;
+import com.bengkel.inventory.desktop.util.MessageDialog;
+import com.bengkel.inventory.desktop.util.SwingTask;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dialog;
+import java.awt.Dimension;
+import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.io.IOException;
+import java.net.URI;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.LayoutFocusTraversalPolicy;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
+
+public final class ProfileDrawer extends JPanel {
+    private static final String ICONS = "com/bengkel/inventory/desktop/icons/";
+    private static final ZoneId JAKARTA = ZoneId.of("Asia/Jakarta");
+    private static final Locale INDONESIAN = Locale.forLanguageTag("id-ID");
+    private final Frame owner;
+    private final BackupApi backups;
+    private final URI server;
+    private final BackupHistory history = new BackupHistory(ClientConfig.dataDirectory().resolve("backup-history.json"));
+    private final JButton close = new JButton("×");
+    private final JButton create = action("Cadangkan Sekarang", UiColors.PRIMARY);
+    private final JButton signOut = action("Keluar", UiColors.DANGER);
+    private final JTextField filename = new JTextField(17);
+    private final JPanel recent = stack();
+    private final boolean admin;
+    private final Runnable onRestored;
+    private boolean historyLoaded;
+
+    public ProfileDrawer(Frame owner, AuthApi.LoginData login, ApiClient apiClient, Runnable onClose,
+            Runnable onLogout, Runnable onRestored) {
+        super(new BorderLayout(UiSpacing.MD, UiSpacing.MD));
+        this.owner = owner;
+        this.onRestored = onRestored;
+        this.backups = new BackupApi(apiClient);
+        this.server = apiClient.config().baseUri();
+        this.admin = "ADMIN".equalsIgnoreCase(login.namaRole());
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.LG + UiSpacing.DRAWER_SHADOW_WIDTH,
+                UiSpacing.MD, UiSpacing.LG));
+        setFocusCycleRoot(true);
+        setFocusTraversalPolicy(new LayoutFocusTraversalPolicy());
+
+        close.putClientProperty("JButton.buttonType", "borderless");
+        close.setFont(UiTypography.PAGE_TITLE);
+        close.setToolTipText("Tutup profil (Esc)");
+        close.getAccessibleContext().setAccessibleName("Tutup profil");
+        close.addActionListener(event -> onClose.run());
+        JPanel header = new JPanel(new BorderLayout(UiSpacing.SM, 0));
+        header.setOpaque(false);
+        header.add(heading("Profil"), BorderLayout.WEST);
+        header.add(close, BorderLayout.EAST);
+        add(header, BorderLayout.NORTH);
+
+        JPanel body = stack();
+        addLeft(body, identity(login));
+        if (admin) {
+            body.add(Box.createVerticalStrut(UiSpacing.MD));
+            addLeft(body, backupCard());
+        }
+
+        JPanel viewport = new DrawerViewport();
+        viewport.add(body, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(viewport, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(UiSpacing.MD);
+        enableFocusScroll(body);
+        add(scroll, BorderLayout.CENTER);
+
+        signOut.setIcon(new FlatSVGIcon(ICONS + "logout.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.ON_PRIMARY)));
+        signOut.addActionListener(event -> onLogout.run());
+        add(signOut, BorderLayout.SOUTH);
+    }
+
+    public void onOpened() {
+        close.requestFocusInWindow();
+        if (!admin || historyLoaded) return;
+        historyLoaded = true;
+        create.setEnabled(false);
+        new SwingTask<>(() -> history.load(server), this::showHistory,
+                error -> setHistoryMessage("Riwayat cadangan lokal tidak dapat dibaca."),
+                () -> create.setEnabled(true)).execute();
+    }
+
+    public void setLogoutEnabled(boolean enabled) {
+        signOut.setEnabled(enabled);
+    }
+
+    private JPanel identity(AuthApi.LoginData login) {
+        JPanel identity = new JPanel(new BorderLayout(UiSpacing.MD, 0));
+        identity.setOpaque(false);
+        identity.add(new JLabel(ImageUtil.avatar(login.username(), UiSpacing.PROFILE_DRAWER_AVATAR_SIZE)), BorderLayout.WEST);
+        JPanel name = new JPanel(new BorderLayout());
+        name.setOpaque(false);
+        JPanel labels = stack();
+        addLeft(labels, heading(login.username()));
+        labels.add(Box.createVerticalStrut(UiSpacing.XS));
+        addLeft(labels, note(admin ? "Admin" : "Operator"));
+        name.add(labels, BorderLayout.CENTER);
+        identity.add(name, BorderLayout.CENTER);
+        return identity;
+    }
+
+    private JPanel backupCard() {
+        RoundedPanel card = card();
+        addLeft(card, heading("Cadangkan & Pulihkan Data"));
+        card.add(Box.createVerticalStrut(UiSpacing.SM));
+        addLeft(card, note("Simpan salinan seluruh data. Disarankan setiap hari kerja."));
+        card.add(Box.createVerticalStrut(UiSpacing.SM));
+        create.addActionListener(event -> createBackup());
+        addLeft(card, create);
+        card.add(Box.createVerticalStrut(UiSpacing.MD));
+        addLeft(card, heading("Cadangan terakhir dari komputer ini"));
+        card.add(Box.createVerticalStrut(UiSpacing.SM));
+        setHistoryMessage("Memuat riwayat cadangan…");
+        addLeft(card, recent);
+        card.add(Box.createVerticalStrut(UiSpacing.MD));
+
+        addLeft(card, heading("Pulihkan Data"));
+        card.add(Box.createVerticalStrut(UiSpacing.SM));
+        RoundedPanel warning = new RoundedPanel(UiColors.LOW_STOCK_BG, UiSpacing.BUTTON_RADIUS);
+        warning.setOutline(UiColors.LOW_STOCK_BG);
+        warning.setShadow(false);
+        warning.setLayout(new BorderLayout());
+        warning.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
+        JLabel warningText = note("Data saat ini akan diganti. Minta pengguna lain menghentikan transaksi selama pemulihan.");
+        warningText.setForeground(UiColors.LOW_STOCK);
+        warning.add(warningText);
+        addLeft(card, warning);
+        card.add(Box.createVerticalStrut(UiSpacing.SM));
+        JLabel label = new JLabel("Nama file cadangan");
+        label.setLabelFor(filename);
+        addLeft(card, label);
+        card.add(Box.createVerticalStrut(UiSpacing.XS));
+        filename.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiSpacing.XL));
+        filename.setPreferredSize(new Dimension(filename.getPreferredSize().width, UiSpacing.XL));
+        filename.putClientProperty("JTextField.placeholderText", "Pilih dari riwayat atau ketik nama file");
+        addLeft(card, filename);
+        card.add(Box.createVerticalStrut(UiSpacing.SM));
+        JButton restore = action("Pulihkan Data", UiColors.DANGER);
+        restore.addActionListener(event -> restore());
+        addLeft(card, restore);
+        return card;
+    }
+
+    private void createBackup() {
+        runOperation(() -> {
+            BackupDto backup = backups.create();
+            try {
+                return new BackupResult(backup, history.remember(server, backup));
+            } catch (IOException exception) {
+                System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING, "Riwayat cadangan gagal disimpan", exception);
+                return new BackupResult(backup, null);
+            }
+        }, result -> {
+            if (result.history() != null) showHistory(result.history());
+            MessageDialog.info(this, "Cadangan berhasil dibuat. " + result.backup().filename() + " · "
+                    + description(result.backup()) + (result.history() == null ? " · Riwayat lokal gagal disimpan." : ""));
+        });
+    }
+
+    private void restore() {
+        String selected = filename.getText().strip();
+        if (!BackupDto.isValidFilename(selected)) {
+            MessageDialog.error(this, "Pilih cadangan atau masukkan nama file bengkel_inventory_yyyyMMdd_HHmmss.sql.");
+            filename.requestFocusInWindow();
+            return;
+        }
+        if (!ConfirmDialog.confirm(this, "Pulihkan data?", "Data saat ini akan diganti dengan isi " + selected
+                + ". Cadangan pengaman akan dibuat sebelum pemulihan.", "Lanjutkan", true)) return;
+        if (!ConfirmDialog.confirmTyped(this, "Konfirmasi pemulihan",
+                "Pulihkan data dari " + selected + "?", "Pulihkan Data", "PULIHKAN")) return;
+        runOperation(() -> backups.restore(selected), result -> {
+            onRestored.run();
+            MessageDialog.info(this, "Data berhasil dipulihkan dari " + result.filename() + ".");
+        });
+    }
+
+    private <T> void runOperation(Callable<T> operation, Consumer<T> onSuccess) {
+        JDialog progress = new JDialog(owner, Dialog.ModalityType.APPLICATION_MODAL);
+        progress.setUndecorated(true);
+        progress.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+        RoundedPanel panel = card();
+        panel.setLayout(new BorderLayout(0, UiSpacing.MD));
+        panel.add(heading("Sedang memproses… Mohon tunggu"), BorderLayout.NORTH);
+        JProgressBar indicator = new JProgressBar();
+        indicator.setIndeterminate(true);
+        panel.add(indicator, BorderLayout.SOUTH);
+        progress.setContentPane(panel);
+        progress.pack();
+        progress.setLocationRelativeTo(this);
+        new SwingTask<>(operation, result -> {
+            progress.dispose();
+            if (owner.isDisplayable()) onSuccess.accept(result);
+        }, error -> {
+            progress.dispose();
+            if (!owner.isDisplayable()) return;
+            if (error instanceof ApiException apiError) {
+                if (apiError.status() == 401) return;
+                if ("TIMEOUT".equals(apiError.code())) {
+                    MessageDialog.error(this, "Server belum memberikan hasil. Periksa log server sebelum mengulang proses.");
+                } else {
+                    MessageDialog.error(this, apiError);
+                }
+            } else {
+                MessageDialog.error(this, "Proses gagal. Periksa koneksi server.");
+            }
+        }, progress::dispose).execute();
+        progress.setVisible(true);
+    }
+
+    private void showHistory(List<BackupDto> backups) {
+        if (backups.isEmpty()) {
+            setHistoryMessage("Belum ada cadangan dari komputer ini.");
+            return;
+        }
+        recent.removeAll();
+        for (BackupDto backup : backups) {
+            if (recent.getComponentCount() > 0) recent.add(Box.createVerticalStrut(UiSpacing.XS));
+            JButton row = new JButton("<html>" + backup.filename() + "<br>" + description(backup) + "</html>");
+            row.setFont(UiTypography.SMALL);
+            row.setHorizontalAlignment(SwingConstants.LEFT);
+            row.setBackground(UiColors.BG_APP);
+            row.putClientProperty("JButton.buttonType", "roundRect");
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+            row.getAccessibleContext().setAccessibleName("Pilih cadangan " + backup.filename());
+            row.addActionListener(event -> {
+                filename.setText(backup.filename());
+                filename.requestFocusInWindow();
+            });
+            enableFocusScroll(row);
+            addLeft(recent, row);
+        }
+        recent.revalidate();
+        recent.repaint();
+    }
+
+    private void setHistoryMessage(String message) {
+        recent.removeAll();
+        addLeft(recent, note(message));
+        recent.revalidate();
+        recent.repaint();
+    }
+
+    private void enableFocusScroll(JComponent component) {
+        if (component.isFocusable()) component.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent event) {
+                component.scrollRectToVisible(new Rectangle(0, 0, component.getWidth(), component.getHeight()));
+            }
+        });
+        for (var child : component.getComponents()) {
+            if (child instanceof JComponent nested) enableFocusScroll(nested);
+        }
+    }
+
+    private static String description(BackupDto backup) {
+        long size = backup.sizeBytes();
+        String readable = size >= 1048576 ? String.format(INDONESIAN, "%.1f MB", size / 1048576.0)
+                : size >= 1024 ? String.format(INDONESIAN, "%.1f KB", size / 1024.0) : size + " B";
+        return readable + " · " + DateFormatter.format(LocalDateTime.ofInstant(backup.createdAt(), JAKARTA));
+    }
+
+    private static JButton action(String title, Color background) {
+        JButton button = new JButton(title);
+        button.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        button.setForeground(UiColors.ON_PRIMARY);
+        button.setBackground(background);
+        button.putClientProperty("JButton.buttonType", "roundRect");
+        return button;
+    }
+
+    private static JLabel heading(String text) {
+        JLabel label = new JLabel();
+        label.putClientProperty("html.disable", true);
+        label.setText(text);
+        label.setFont(UiTypography.SECTION_TITLE);
+        label.setForeground(UiColors.TEXT_PRIMARY);
+        return label;
+    }
+
+    private static JLabel note(String text) {
+        JLabel label = new JLabel("<html><div style='width:195px'>" + text + "</div></html>");
+        label.setFont(UiTypography.SMALL);
+        label.setForeground(UiColors.TEXT_SECONDARY);
+        return label;
+    }
+
+    private static RoundedPanel card() {
+        RoundedPanel panel = new RoundedPanel();
+        panel.setShadow(false);
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.MD, UiSpacing.MD, UiSpacing.MD));
+        return panel;
+    }
+
+    private static JPanel stack() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setOpaque(false);
+        return panel;
+    }
+
+    private static void addLeft(JPanel panel, JComponent child) {
+        child.setAlignmentX(LEFT_ALIGNMENT);
+        panel.add(child);
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int shadow = UiSpacing.DRAWER_SHADOW_WIDTH;
+        int arc = UiSpacing.MD * 2;
+        g.setColor(UiColors.SHADOW);
+        for (int x = 0; x < shadow; x += 2) {
+            g.fillRoundRect(x, 0, getWidth() + arc, getHeight(), arc, arc);
+        }
+        g.setColor(UiColors.BG_SURFACE);
+        g.fillRoundRect(shadow, 0, getWidth() + arc, getHeight(), arc, arc);
+        g.dispose();
+    }
+
+    private record BackupResult(BackupDto backup, List<BackupDto> history) { }
+
+    private static final class DrawerViewport extends JPanel implements Scrollable {
+        private DrawerViewport() {
+            super(new BorderLayout());
+            setOpaque(false);
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return UiSpacing.MD;
+        }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return visible.height;
+        }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+}

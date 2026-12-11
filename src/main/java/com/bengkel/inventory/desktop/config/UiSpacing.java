@@ -56,11 +56,12 @@ public final class UiSpacing {
     public static final int SIDEBAR_RADIUS = 20;
     public static final int SIDEBAR_ITEM_MARGIN = 12;
     public static final int SIDEBAR_SCROLLBAR_WIDTH = 5;
-    public static final int PROFILE_DRAWER_AVATAR_SIZE = 68;
+    public static final int PROFILE_DRAWER_AVATAR_SIZE = 64;
     public static final int NAVIGATION_ITEM_HEIGHT = 46;
-    public static final int PROFILE_DRAWER_WIDTH = 340;
-    public static final int DRAWER_ANIMATION_STEPS = 10;
-    public static final int DRAWER_ANIMATION_MS = 180;
+    public static final int PROFILE_DRAWER_WIDTH = 400;
+    public static final int DRAWER_SHADOW_WIDTH = 8;
+    public static final int DRAWER_ANIMATION_MS = 200;
+    public static final int DRAWER_FRAME_MS = 15;
     public static final int EMPTY_STATE_GAP = 12;
     public static final int PRODUCT_DIALOG_WIDTH = 560;
     public static final int PRODUCT_DIALOG_HEIGHT = 640;
@@ -89,11 +90,11 @@ public final class UiSpacing {
     public static final int ROUNDED_SHADOW_ALPHA_DIVISOR = 4;
     public static final int BADGE_HEIGHT = 20;
     public static final int BADGE_RADIUS = 10;
-    public static final int DASHBOARD_ICON_BADGE_SIZE = 28;
-    public static final int DASHBOARD_ICON_SIZE = 16;
+    public static final int DASHBOARD_ICON_BADGE_SIZE = 22;
+    public static final int DASHBOARD_ICON_SIZE = 14;
     public static final int DASHBOARD_EMPTY_PANEL_HEIGHT = 120;
-    public static final int DASHBOARD_CARD_PADDING = 16;
-    public static final int DASHBOARD_CARD_HEIGHT = 140;
+    public static final int DASHBOARD_CARD_PADDING = 12;
+    public static final int DASHBOARD_CARD_HEIGHT = 104;
 
     private UiSpacing() {
     }
