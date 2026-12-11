@@ -6,6 +6,7 @@ import com.bengkel.inventory.desktop.config.BengkelLaf;
 import com.bengkel.inventory.desktop.config.ClientConfig;
 import com.bengkel.inventory.desktop.session.UserSession;
 import com.bengkel.inventory.desktop.ui.MainFrame;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.ui.login.LoginFrame;
 import com.bengkel.inventory.desktop.util.MessageDialog;
 import com.formdev.flatlaf.FlatLaf;
@@ -35,6 +36,7 @@ public final class BengkelDesktopApp {
         try {
             FlatLaf.registerCustomDefaultsSource("com.bengkel.inventory.desktop.theme");
             UIManager.setLookAndFeel(new BengkelLaf());
+            TableStyle.installDefaults();
             config = ClientConfig.load();
             session = new UserSession();
             apiClient = new ApiClient(config, session, this::sessionExpired);

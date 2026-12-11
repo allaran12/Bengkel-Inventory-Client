@@ -112,15 +112,16 @@ public class StockAdjustmentPanel extends BasePagePanel {
         setFilter(filters);
 
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setFont(UiTypography.BODY);
         table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         table.getTableHeader().setReorderingAllowed(false);
         table.getColumnModel().getColumn(5).setCellRenderer(new DifferenceRenderer());
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat penyesuaian stok…"), "loading");
-        states.add(scroll, "table");
+        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
         states.add(new EmptyStatePanel("Belum ada penyesuaian", "Penyesuaian stok yang tersimpan akan tampil di sini.", null, null), "empty");
         setContent(states);
         pagination.setOnPageChanged((nextPage, nextSize) -> { page = nextPage; size = nextSize; load(nextPage); });

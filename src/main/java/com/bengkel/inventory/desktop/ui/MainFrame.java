@@ -23,13 +23,16 @@ import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
 import com.bengkel.inventory.desktop.ui.component.ConfirmDialog;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
 import com.bengkel.inventory.desktop.ui.component.Toast;
+import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.MessageDialog;
 import com.bengkel.inventory.desktop.util.ImageUtil;
 import com.bengkel.inventory.desktop.util.SwingTask;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -141,7 +144,13 @@ public class MainFrame extends JFrame {
                     case "Penjualan" -> createSalePanel();
                     case "Penyesuaian Stok" -> createStockAdjustmentPanel();
                     case "Mutasi Stok" -> createStockMovementPanel();
-                    case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient));
+                    case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient), this::showPage,
+                            lowStockItem -> {
+                                if (purchasePanel != null) {
+                                    showPage("Pembelian");
+                                    purchasePanel.openNewPurchase(null);
+                                }
+                            }, this::setConnectivity);
                     case "Laporan" -> new ReportPanel(new com.bengkel.inventory.desktop.api.ReportApi(apiClient),
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient), new CategoryApi(apiClient),
                             new SupplierApi(apiClient));
@@ -256,16 +265,29 @@ public class MainFrame extends JFrame {
 
     private JPanel buildSidebar() {
         RoundedPanel sidebar = new RoundedPanel(UiColors.SIDEBAR_BG, UiSpacing.SIDEBAR_RADIUS);
+        sidebar.setShadow(false);
+        sidebar.setOutline(UiColors.SIDEBAR_BG);
         sidebar.setLayout(new BorderLayout(0, UiSpacing.SM));
         sidebar.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
         sidebar.setPreferredSize(new Dimension(UiSpacing.SIDEBAR_WIDTH, 0));
 
-        JPanel brand = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        JPanel brand = new JPanel(new BorderLayout(UiSpacing.SM, 0));
         brand.setOpaque(false);
-        brand.setBorder(BorderFactory.createEmptyBorder(0, 0, UiSpacing.SM, 0));
+        brand.setBorder(BorderFactory.createEmptyBorder(0, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
         JLabel logo = new JLabel(ImageUtil.logo(UiSpacing.LOGO_SIDEBAR_SIZE));
         logo.getAccessibleContext().setAccessibleName("Logo Sistem Inventaris Bengkel");
-        brand.add(logo);
+        JPanel brandText = new JPanel(new GridLayout(0, 1, 0, 0));
+        brandText.setOpaque(false);
+        JLabel appName = new JLabel("Inventaris Bengkel");
+        appName.setFont(UiTypography.SIDEBAR_TITLE);
+        appName.setForeground(UiColors.ON_PRIMARY);
+        JLabel appCaption = new JLabel("Sistem Bengkel");
+        appCaption.setFont(UiTypography.SIDEBAR_CAPTION);
+        appCaption.setForeground(UiColors.SIDEBAR_MUTED);
+        brandText.add(appName);
+        brandText.add(appCaption);
+        brand.add(logo, BorderLayout.WEST);
+        brand.add(brandText, BorderLayout.CENTER);
         sidebar.add(brand, BorderLayout.NORTH);
 
         JPanel menuPanel = new JPanel();
@@ -297,22 +319,13 @@ public class MainFrame extends JFrame {
         menuScroll.getVerticalScrollBar().setPreferredSize(new Dimension(UiSpacing.SIDEBAR_SCROLLBAR_WIDTH, 0));
         sidebar.add(menuScroll, BorderLayout.CENTER);
 
-        JPanel bottom = new JPanel(new BorderLayout());
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         bottom.setOpaque(false);
         bottom.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
-        JButton logout = new JButton("Logout");
-        logout.setFont(UiTypography.BODY);
-        logout.setForeground(UiColors.SIDEBAR_TEXT);
-        logout.setHorizontalAlignment(SwingConstants.LEFT);
-        logout.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
-        logout.setContentAreaFilled(false);
-        logout.setFocusable(true);
-        logout.addActionListener(event -> logout());
-        logout.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseEntered(java.awt.event.MouseEvent event) { logout.setBackground(UiColors.SIDEBAR_HOVER); logout.setOpaque(true); }
-            @Override public void mouseExited(java.awt.event.MouseEvent event) { logout.setOpaque(false); }
-        });
-        bottom.add(logout, BorderLayout.CENTER);
+        JLabel version = new JLabel("v1.0");
+        version.setFont(UiTypography.SIDEBAR_CAPTION);
+        version.setForeground(UiColors.SIDEBAR_MUTED);
+        bottom.add(version);
         sidebar.add(bottom, BorderLayout.SOUTH);
 
         JPanel inset = new JPanel(new BorderLayout());
@@ -334,6 +347,8 @@ public class MainFrame extends JFrame {
         button.setMargin(new Insets(0, 0, 0, 0));
         button.setAlignmentX(LEFT_ALIGNMENT);
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiSpacing.NAVIGATION_ITEM_HEIGHT));
+        button.setIcon(menuIcon(item.page(), UiColors.SIDEBAR_MUTED));
+        button.setIconTextGap(UiSpacing.SIDEBAR_ICON_GAP);
         button.getAccessibleContext().setAccessibleName(item.label());
         button.setActionCommand(item.page());
         button.addActionListener(event -> showPage(item.page()));
@@ -344,10 +359,9 @@ public class MainFrame extends JFrame {
 
     private JPanel buildTopbar() {
         JPanel topbar = new JPanel(new BorderLayout());
-        topbar.setPreferredSize(new Dimension(0, UiSpacing.TOPBAR_HEIGHT));
-        topbar.setBackground(UiColors.BG_SURFACE);
-        topbar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.BORDER),
-                BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.LG, UiSpacing.SM, UiSpacing.LG)));
+        topbar.setPreferredSize(new Dimension(0, UiSpacing.TOPBAR_HEIGHT + UiSpacing.SM));
+        topbar.setBackground(UiColors.BG_APP);
+        topbar.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.LG, UiSpacing.SM, UiSpacing.LG));
         pageTitle.setFont(UiTypography.PAGE_TITLE);
         pageTitle.setForeground(UiColors.TEXT_PRIMARY);
         pageSubtitle.setFont(UiTypography.SMALL);
@@ -363,6 +377,8 @@ public class MainFrame extends JFrame {
                 java.util.Locale.forLanguageTag("id-ID")) + ", " + DateFormatter.format(LocalDate.now()));
         date.setFont(UiTypography.SMALL);
         date.setForeground(UiColors.TEXT_SECONDARY);
+        connectivity.setIcon(new StatusDot(UiColors.SUCCESS));
+        connectivity.setIconTextGap(UiSpacing.XS);
         connectivity.setForeground(UiColors.SUCCESS);
         connectivity.setFont(UiTypography.SMALL);
 
@@ -370,12 +386,13 @@ public class MainFrame extends JFrame {
         connection.setOpaque(false); connection.add(connectivity);
         JPanel identity = new JPanel(new GridLayout(0, 1, 0, 0)); identity.setOpaque(false);
         JLabel username = new JLabel(login.username()); username.setFont(UiTypography.SMALL.deriveFont(Font.BOLD)); username.setForeground(UiColors.TEXT_PRIMARY);
-        JLabel role = new JLabel(login.namaRole()); role.setFont(UiTypography.SMALL); role.setForeground(UiColors.TEXT_SECONDARY);
+        JLabel role = new JLabel("ADMIN".equalsIgnoreCase(login.namaRole()) ? "Admin" : "Operator"); role.setFont(UiTypography.SMALL); role.setForeground(UiColors.TEXT_SECONDARY);
         identity.add(username); identity.add(role);
         JButton profile = new JButton();
         profile.setLayout(new BorderLayout(UiSpacing.SM, 0));
         profile.add(new JLabel(ImageUtil.avatar(login.username(), UiSpacing.TOPBAR_AVATAR_SIZE)), BorderLayout.WEST);
         profile.add(identity, BorderLayout.CENTER);
+        profile.add(new JLabel(svgIcon("chevron-down.svg", UiColors.TEXT_SECONDARY)), BorderLayout.EAST);
         profile.setFont(UiTypography.SMALL.deriveFont(Font.BOLD));
         profile.setBorder(BorderFactory.createEmptyBorder(UiSpacing.XS, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
         profile.setBackground(UiColors.BG_SURFACE);
@@ -395,6 +412,13 @@ public class MainFrame extends JFrame {
         topbar.add(heading, BorderLayout.WEST);
         topbar.add(right, BorderLayout.EAST);
         return topbar;
+    }
+
+    private void setConnectivity(boolean connected) {
+        connectivity.setText(connected ? "Terhubung" : "Tidak terhubung");
+        Color color = connected ? UiColors.SUCCESS : UiColors.DANGER;
+        connectivity.setForeground(color);
+        connectivity.setIcon(new StatusDot(color));
     }
 
     private BasePagePanel createPlaceholder(String page) {
@@ -439,9 +463,16 @@ public class MainFrame extends JFrame {
         content.add(Box.createVerticalStrut(UiSpacing.MD));
         if (!"OPERATOR".equals(login.namaRole())) {
             JButton settings = drawerAction("Pengaturan");
-            settings.addActionListener(event -> { closeProfileDrawer(); showPage("Pengaturan"); });
+            settings.addActionListener(event -> {
+                closeProfileDrawer();
+                Toast.show(getLayeredPane(), "Pengaturan segera tersedia.", Toast.Type.INFO);
+            });
             content.add(settings);
         }
+        JButton logout = drawerAction("Keluar");
+        logout.setForeground(UiColors.DANGER);
+        logout.addActionListener(event -> logout());
+        content.add(logout);
         profileDrawer.add(content, BorderLayout.CENTER);
     }
 
@@ -453,6 +484,42 @@ public class MainFrame extends JFrame {
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiSpacing.NAVIGATION_ITEM_HEIGHT));
         button.setAlignmentX(LEFT_ALIGNMENT);
         return button;
+    }
+
+    private javax.swing.Icon menuIcon(String page, Color color) {
+        String file = switch (page == null ? "" : page) {
+            case "Dashboard" -> "dashboard.svg";
+            case "Penjualan" -> "sale.svg";
+            case "Pembelian" -> "purchase.svg";
+            case "Mutasi Stok" -> "stock.svg";
+            case "Penyesuaian Stok" -> "adjustment.svg";
+            case "Data Barang" -> "products.svg";
+            case "Kategori" -> "category.svg";
+            case "Supplier" -> "supplier.svg";
+            case "Laporan" -> "report.svg";
+            default -> "settings.svg";
+        };
+        return svgIcon(file, color);
+    }
+
+    private FlatSVGIcon svgIcon(String file, Color color) {
+        return new FlatSVGIcon("com/bengkel/inventory/desktop/icons/" + file,
+                UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> color));
+    }
+
+    private static final class StatusDot implements javax.swing.Icon {
+        private final Color color;
+        private StatusDot(Color color) { this.color = color; }
+        @Override public int getIconWidth() { return UiSpacing.TOPBAR_STATUS_DOT_SIZE; }
+        @Override public int getIconHeight() { return UiSpacing.TOPBAR_STATUS_DOT_SIZE; }
+        @Override public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(color);
+            g.fillOval(x, y, getIconWidth(), getIconHeight());
+            g.dispose();
+        }
     }
 
     private void toggleProfileDrawer() {
@@ -584,6 +651,7 @@ public class MainFrame extends JFrame {
             Font font = isSelected() ? UiTypography.SMALL.deriveFont(Font.BOLD) : UiTypography.SMALL;
             if (!foreground.equals(getForeground())) setForeground(foreground);
             if (!font.equals(getFont())) setFont(font);
+            setIcon(menuIcon(getActionCommand(), foreground));
         }
 
         @Override protected void paintComponent(Graphics graphics) {
@@ -637,25 +705,5 @@ public class MainFrame extends JFrame {
                 base.getBlue() + (255 - base.getBlue()) * alpha / 255);
     }
 
-    private static final class RoundedPanel extends JPanel {
-        private final Color color;
-        private final int radius;
-
-        private RoundedPanel(Color color, int radius) {
-            this.color = color;
-            this.radius = radius;
-            setOpaque(false);
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(color);
-            g.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
-            g.dispose();
-            super.paintComponent(graphics);
-        }
-    }
 }
 

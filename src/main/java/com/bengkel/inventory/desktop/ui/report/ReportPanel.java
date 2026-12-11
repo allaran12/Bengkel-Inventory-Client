@@ -114,7 +114,7 @@ public class ReportPanel extends BasePagePanel {
             if (kind == Kind.STOCK) { stockStatus.setSelectedIndex(0); filters.add(stockStatus); }
             show.addActionListener(e -> { page=0; load(); }); filters.add(show);
             JButton export = new JButton("Ekspor CSV"); export.addActionListener(e -> export()); filters.add(export);
-            JTable table = new JTable(model); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
+            JTable table = new JTable(model); com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
             table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter(){
                 @Override public void mouseClicked(java.awt.event.MouseEvent event){int column=table.getColumnModel().getColumnIndexAtX(event.getX());if(column<0||column>=model.getColumnCount())return;String key=model.getKeyAt(table.convertColumnIndexToModel(column));if(key==null)return;String current=sort.substring(sort.indexOf(',')+1);sort=key+","+(current.equalsIgnoreCase("asc")?"desc":"asc");page=0;load();}
             });
@@ -122,7 +122,7 @@ public class ReportPanel extends BasePagePanel {
             previous.addActionListener(e -> { if(page>0){page--;load();} });
             next.addActionListener(e -> { if(page+1<pagesTotal){page++;load();} });
             footer.add(pageInfo); footer.add(previous); footer.add(next);
-            add(filters,BorderLayout.NORTH); add(new JScrollPane(table),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
+            add(filters,BorderLayout.NORTH); add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(new JScrollPane(table)),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
         }
         void load() {
             if (!validDates()) return;

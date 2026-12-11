@@ -112,6 +112,7 @@ public class SupplierListPanel extends BasePagePanel {
         setFilter(filters);
 
         table.setRowHeight(44);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
@@ -136,14 +137,14 @@ public class SupplierListPanel extends BasePagePanel {
         table.getColumnModel().getColumn(3).setPreferredWidth(100);
         table.getColumnModel().getColumn(4).setPreferredWidth(190);
         table.getColumnModel().getColumn(2).setCellRenderer(new AddressRenderer());
-        table.getColumnModel().getColumn(3).setCellRenderer(new StatusRenderer());
+        table.getColumnModel().getColumn(3).setCellRenderer(new com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer());
         table.getColumnModel().getColumn(4).setCellRenderer(new ActionRenderer());
         table.getColumnModel().getColumn(4).setCellEditor(new ActionEditor());
 
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat supplier…"), "loading");
-        states.add(scroll, "table");
+        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
         setContent(states);
         ((CardLayout) states.getLayout()).show(states, "table");
         pagination.setOnPageChanged((nextPage, nextSize) -> {

@@ -7,7 +7,7 @@ public final class UiSpacing {
     public static final int MD = 16;
     public static final int LG = 24;
     public static final int XL = 32;
-    public static final int SIDEBAR_WIDTH = 188;
+    public static final int SIDEBAR_WIDTH = 220;
     public static final int TOPBAR_HEIGHT = 56;
     public static final int INPUT_HEIGHT = 40;
     public static final int BUTTON_HEIGHT = 40;
@@ -81,6 +81,19 @@ public final class UiSpacing {
     public static final int STOCK_DIALOG_HEIGHT = 440;
     public static final int STOCK_PRODUCT_FILTER_WIDTH = 240;
     public static final int STOCK_CATEGORY_FILTER_WIDTH = 150;
+    public static final int TABLE_ROW_HEIGHT = 40;
+    public static final int TABLE_HEADER_HEIGHT = 34;
+    public static final int TABLE_CELL_PADDING = 8;
+    public static final int ROUNDED_SHADOW_LAYERS = 3;
+    public static final int ROUNDED_SHADOW_BOTTOM = 4;
+    public static final int ROUNDED_SHADOW_ALPHA_DIVISOR = 4;
+    public static final int BADGE_HEIGHT = 20;
+    public static final int BADGE_RADIUS = 10;
+    public static final int DASHBOARD_ICON_BADGE_SIZE = 28;
+    public static final int DASHBOARD_ICON_SIZE = 16;
+    public static final int DASHBOARD_EMPTY_PANEL_HEIGHT = 120;
+    public static final int DASHBOARD_CARD_PADDING = 16;
+    public static final int DASHBOARD_CARD_HEIGHT = 140;
 
     private UiSpacing() {
     }
