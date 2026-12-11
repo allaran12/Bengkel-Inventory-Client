@@ -12,6 +12,8 @@ import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.session.UserSession;
 import com.bengkel.inventory.desktop.ui.category.CategoryListPanel;
 import com.bengkel.inventory.desktop.ui.supplier.SupplierListPanel;
+import com.bengkel.inventory.desktop.ui.dashboard.DashboardPanel;
+import com.bengkel.inventory.desktop.api.DashboardApi;
 import com.bengkel.inventory.desktop.ui.purchase.PurchasePanel;
 import com.bengkel.inventory.desktop.ui.sale.SalePanel;
 import com.bengkel.inventory.desktop.ui.stock.StockAdjustmentPanel;
@@ -138,6 +140,7 @@ public class MainFrame extends JFrame {
                     case "Penjualan" -> createSalePanel();
                     case "Penyesuaian Stok" -> createStockAdjustmentPanel();
                     case "Mutasi Stok" -> createStockMovementPanel();
+                    case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient));
                     case "Data Barang" -> new com.bengkel.inventory.desktop.ui.product.ProductListPanel(
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient),
                             new CategoryApi(apiClient), new SupplierApi(apiClient),
@@ -500,7 +503,8 @@ public class MainFrame extends JFrame {
             case "Dashboard" -> "Ringkasan stok dan transaksi";
             case "Kategori" -> "Kelola kategori barang";
             case "Supplier" -> "Kelola data pemasok barang bengkel";
-            case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
+            case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient));
+                    case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
             case "Penjualan" -> "Catat penjualan dan pantau barang keluar";
             case "Pembelian" -> "Catat pembelian dan pantau barang masuk";
             case "Mutasi Stok" -> "Riwayat keluar-masuk setiap barang";
@@ -651,3 +655,4 @@ public class MainFrame extends JFrame {
         }
     }
 }
+
