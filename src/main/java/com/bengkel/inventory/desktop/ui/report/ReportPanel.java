@@ -1,0 +1,189 @@
+package com.bengkel.inventory.desktop.ui.report;
+
+import com.bengkel.inventory.desktop.api.ApiException;
+import com.bengkel.inventory.desktop.api.ReportApi;
+import com.bengkel.inventory.desktop.api.ReportApi.Kind;
+import com.bengkel.inventory.desktop.api.ProductApi;
+import com.bengkel.inventory.desktop.api.CategoryApi;
+import com.bengkel.inventory.desktop.api.SupplierApi;
+import com.bengkel.inventory.desktop.config.UiColors;
+import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.config.UiTypography;
+import com.bengkel.inventory.desktop.dto.PageDto;
+import com.bengkel.inventory.desktop.dto.ProductDto;
+import com.bengkel.inventory.desktop.dto.CategoryDto;
+import com.bengkel.inventory.desktop.dto.SupplierDto;
+import com.bengkel.inventory.desktop.event.AppEventBus;
+import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
+import com.bengkel.inventory.desktop.util.SwingTask;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JList;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.AbstractTableModel;
+
+public class ReportPanel extends BasePagePanel {
+    private final ReportApi api;
+    private final ProductApi productApi;
+    private final CategoryApi categoryApi;
+    private final SupplierApi supplierApi;
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final List<ReportTab> pages = new ArrayList<>();
+
+    public ReportPanel(ReportApi api, ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi) {
+        super("", ""); this.api = api; this.productApi=productApi; this.categoryApi=categoryApi; this.supplierApi=supplierApi;
+        for (Kind kind : Kind.values()) {
+            ReportTab tab = new ReportTab(kind);
+            pages.add(tab); tabs.addTab(tab.title, tab);
+        }
+        setContent(tabs);
+        tabs.addChangeListener(e -> pages.get(tabs.getSelectedIndex()).load());
+        loadFilterOptions();
+    }
+
+    private void loadFilterOptions() {
+        new SwingTask<>(()->new FilterOptions(productApi.findAll(null,null,null,null,"ACTIVE",0,100,"namaBarang,asc").content(),
+                        categoryApi.findAll(null,"ACTIVE",0,100,"namaKategori,asc").content(),
+                        supplierApi.findAll(null,"ACTIVE",0,100,"namaSupplier,asc").content()),
+                options->pages.forEach(page->page.setOptions(options)),
+                error->JOptionPane.showMessageDialog(this,"Filter laporan gagal dimuat: "+error.getMessage(),"Laporan",JOptionPane.ERROR_MESSAGE),()->{}).execute();
+    }
+
+    private record FilterOption(Long id,String label) { @Override public String toString(){return label;} }
+    private record FilterOptions(List<ProductDto> products,List<CategoryDto> categories,List<SupplierDto> suppliers) { }
+
+    @Override protected boolean isAffected(AppEventBus.DataChanged event) {
+        return switch (event.jenis()) {
+            case PRODUCT, STOCK, CATEGORY, SUPPLIER, PURCHASE, SALE -> true;
+        };
+    }
+    @Override protected void refreshData() { pages.get(tabs.getSelectedIndex()).load(); }
+
+    private final class ReportTab extends JPanel {
+        private final Kind kind;
+        private final String title;
+        private final JTextField start = new JTextField(LocalDate.now().withDayOfMonth(1).toString(), 10);
+        private final JTextField end = new JTextField(LocalDate.now().toString(), 10);
+        private final JComboBox<String> stockStatus = new JComboBox<>(new String[]{"Semua", "Aman", "Stok Rendah", "Habis"});
+        private final JComboBox<FilterOption> product = new JComboBox<>();
+        private final JComboBox<FilterOption> category = new JComboBox<>();
+        private final JComboBox<FilterOption> supplier = new JComboBox<>();
+        private final JLabel pageInfo = new JLabel("Belum dimuat");
+        private final JButton previous = new JButton("Sebelumnya");
+        private final JButton next = new JButton("Berikutnya");
+        private final ReportTableModel model = new ReportTableModel();
+        private final JButton show = new JButton("Tampilkan");
+        private int page;
+        private int pagesTotal;
+        private String sort;
+
+        ReportTab(Kind kind) {
+            super(new BorderLayout(UiSpacing.MD, UiSpacing.MD)); this.kind = kind;
+            title = switch (kind) {
+                case STOCK -> "Stok"; case PURCHASES -> "Pembelian"; case SALES -> "Penjualan";
+                case PROFIT -> "Keuntungan"; case PRICE_HISTORIES -> "Perubahan Harga";
+            };
+            sort=kind==Kind.STOCK?"namaBarang,asc":"tanggal,desc";
+            setOpaque(false);
+            JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0)); filters.setOpaque(false);
+            filters.add(new JLabel("Periode")); filters.add(start); filters.add(new JLabel("s.d.")); filters.add(end);
+            filters.add(product); filters.add(category); filters.add(supplier);
+            if (kind == Kind.STOCK) { stockStatus.setSelectedIndex(0); filters.add(stockStatus); }
+            show.addActionListener(e -> { page=0; load(); }); filters.add(show);
+            JButton export = new JButton("Ekspor CSV"); export.addActionListener(e -> export()); filters.add(export);
+            JTable table = new JTable(model); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
+            table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter(){
+                @Override public void mouseClicked(java.awt.event.MouseEvent event){int column=table.getColumnModel().getColumnIndexAtX(event.getX());if(column<0||column>=model.getColumnCount())return;String key=model.getKeyAt(table.convertColumnIndexToModel(column));if(key==null)return;String current=sort.substring(sort.indexOf(',')+1);sort=key+","+(current.equalsIgnoreCase("asc")?"desc":"asc");page=0;load();}
+            });
+            JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0)); footer.setOpaque(false);
+            previous.addActionListener(e -> { if(page>0){page--;load();} });
+            next.addActionListener(e -> { if(page+1<pagesTotal){page++;load();} });
+            footer.add(pageInfo); footer.add(previous); footer.add(next);
+            add(filters,BorderLayout.NORTH); add(new JScrollPane(table),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
+        }
+        void load() {
+            if (!validDates()) return;
+            boolean isStock=kind==Kind.STOCK;
+            String stockFilter=isStock&&stockStatus.getSelectedIndex()>0?new String[]{"","SAFE","LOW","OUT"}[stockStatus.getSelectedIndex()]:null;
+            String from=start.getText().trim(),to=end.getText().trim(); Long productId=selected(product),categoryId=selected(category),supplierId=selected(supplier);
+            int requestedPage=page;
+            show.setEnabled(false);
+            String requestedSort=sort;
+            new SwingTask<>(()->api.find(kind,from,to,productId,categoryId,supplierId,requestedPage,20,stockFilter,requestedSort),
+                    this::loaded,error->{show.setEnabled(true);JOptionPane.showMessageDialog(this,error.getMessage(),"Laporan gagal dimuat",JOptionPane.ERROR_MESSAGE);},
+                    ()->show.setEnabled(true)).execute();
+        }
+        void loaded(PageDto<JsonNode> result) {
+            model.setRows(result.content()); page=result.page(); pagesTotal=result.totalPages();
+            pageInfo.setText("Halaman "+(pagesTotal==0?0:page+1)+" dari "+pagesTotal+" · "+result.totalElements()+" baris");
+            previous.setEnabled(page>0); next.setEnabled(page+1<pagesTotal);
+        }
+        void setOptions(FilterOptions options) {
+            product.setModel(model(null,"Semua barang",options.products().stream().map(p->new FilterOption(p.id(),p.kodeBarang()+" — "+p.namaBarang())).toList()));
+            category.setModel(model(null,"Semua kategori",options.categories().stream().map(c->new FilterOption(c.id(),c.namaKategori())).toList()));
+            supplier.setModel(model(null,"Semua supplier",options.suppliers().stream().map(s->new FilterOption(s.id(),s.namaSupplier())).toList()));
+        }
+        DefaultComboBoxModel<FilterOption> model(Long id,String label,List<FilterOption> values) {
+            DefaultComboBoxModel<FilterOption> model=new DefaultComboBoxModel<>(); model.addElement(new FilterOption(id,label)); values.forEach(model::addElement);
+            product.setRenderer(new FilterRenderer()); category.setRenderer(new FilterRenderer()); supplier.setRenderer(new FilterRenderer()); return model;
+        }
+        Long selected(JComboBox<FilterOption> combo) { FilterOption option=(FilterOption)combo.getSelectedItem(); return option==null?null:option.id(); }
+        boolean validDates() {
+            try { LocalDate a=LocalDate.parse(start.getText().trim()); LocalDate b=LocalDate.parse(end.getText().trim());
+                if(b.isBefore(a)) throw new IllegalArgumentException(); return true;
+            } catch(RuntimeException ex) { JOptionPane.showMessageDialog(this,"Periode harus memakai format YYYY-MM-DD dan tanggal akhir tidak lebih awal.","Periode tidak valid",JOptionPane.WARNING_MESSAGE); return false; }
+        }
+        void export() {
+            if(!validDates())return;
+            String stockFilter=kind==Kind.STOCK&&stockStatus.getSelectedIndex()>0?new String[]{"","SAFE","LOW","OUT"}[stockStatus.getSelectedIndex()]:null;
+            String from=start.getText().trim(),to=end.getText().trim(); Long productId=selected(product),categoryId=selected(category),supplierId=selected(supplier);
+            JFileChooser chooser=new JFileChooser(); chooser.setSelectedFile(Path.of("laporan-"+kind.name().toLowerCase()+"-"+LocalDate.now()+".csv").toFile());
+            chooser.setFileFilter(new FileNameExtensionFilter("CSV (*.csv)","csv"));
+            if(chooser.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
+            Path file=chooser.getSelectedFile().toPath(); if(!file.getFileName().toString().toLowerCase().endsWith(".csv"))file=file.resolveSibling(file.getFileName()+".csv");
+            Path target=file;
+            new SwingTask<>(()->{String csv=api.exportCsv(kind,from,to,productId,categoryId,supplierId,stockFilter);Files.writeString(target,csv,StandardCharsets.UTF_8);return target;},
+                    saved->JOptionPane.showMessageDialog(this,"CSV tersimpan: "+saved,"Ekspor selesai",JOptionPane.INFORMATION_MESSAGE),
+                    error->JOptionPane.showMessageDialog(this,error.getMessage(),"Ekspor gagal",JOptionPane.ERROR_MESSAGE),()->{}).execute();
+        }
+    }
+
+    private static final class FilterRenderer extends DefaultListCellRenderer {
+        @Override public java.awt.Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
+            super.getListCellRendererComponent(list,value,index,selected,focus); setText(value instanceof FilterOption option?option.label():""); return this;
+        }
+    }
+
+    private static final class ReportTableModel extends AbstractTableModel {
+        private List<JsonNode> rows=List.of(); private List<String> columns=List.of();
+        void setRows(List<JsonNode> rows){this.rows=List.copyOf(rows);this.columns=rows.isEmpty()?List.of():new ArrayList<>(){{rows.get(0).fieldNames().forEachRemaining(this::add);}};fireTableStructureChanged();}
+        @Override public int getRowCount(){return rows.size();}
+        @Override public int getColumnCount(){return columns.size();}
+        String getKeyAt(int column){return columns.get(column);}
+        @Override public String getColumnName(int column){String key=columns.get(column);return switch(key){case "nomorTransaksi"->"No. Transaksi";case "namaBarang"->"Barang";case "namaKategori"->"Kategori";case "namaSupplier"->"Supplier";case "jumlahBarang"->"Jumlah";case "totalModal"->"Modal";case "totalKeuntungan"->"Keuntungan";case "hargaLama"->"Harga Lama";case "hargaBaru"->"Harga Baru";case "stockStatus"->"Status Stok";case "stokMinimum"->"Stok Minimum";case "tipeHarga"->"Jenis Harga";case "tanggal"->"Tanggal";default->Character.toUpperCase(key.charAt(0))+key.substring(1);};}
+        @Override public Object getValueAt(int row,int col){JsonNode value=rows.get(row).get(columns.get(col)); if(value==null||value.isNull())return "—"; String text=value.isTextual()?value.asText():value.toString(); return text.replace('T',' ');}
+    }
+}

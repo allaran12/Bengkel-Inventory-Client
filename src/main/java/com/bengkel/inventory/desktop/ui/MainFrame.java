@@ -16,6 +16,7 @@ import com.bengkel.inventory.desktop.ui.dashboard.DashboardPanel;
 import com.bengkel.inventory.desktop.api.DashboardApi;
 import com.bengkel.inventory.desktop.ui.purchase.PurchasePanel;
 import com.bengkel.inventory.desktop.ui.sale.SalePanel;
+import com.bengkel.inventory.desktop.ui.report.ReportPanel;
 import com.bengkel.inventory.desktop.ui.stock.StockAdjustmentPanel;
 import com.bengkel.inventory.desktop.ui.stock.StockMovementPanel;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
@@ -141,6 +142,9 @@ public class MainFrame extends JFrame {
                     case "Penyesuaian Stok" -> createStockAdjustmentPanel();
                     case "Mutasi Stok" -> createStockMovementPanel();
                     case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient));
+                    case "Laporan" -> new ReportPanel(new com.bengkel.inventory.desktop.api.ReportApi(apiClient),
+                            new com.bengkel.inventory.desktop.api.ProductApi(apiClient), new CategoryApi(apiClient),
+                            new SupplierApi(apiClient));
                     case "Data Barang" -> new com.bengkel.inventory.desktop.ui.product.ProductListPanel(
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient),
                             new CategoryApi(apiClient), new SupplierApi(apiClient),
@@ -503,8 +507,7 @@ public class MainFrame extends JFrame {
             case "Dashboard" -> "Ringkasan stok dan transaksi";
             case "Kategori" -> "Kelola kategori barang";
             case "Supplier" -> "Kelola data pemasok barang bengkel";
-            case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient));
-                    case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
+            case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
             case "Penjualan" -> "Catat penjualan dan pantau barang keluar";
             case "Pembelian" -> "Catat pembelian dan pantau barang masuk";
             case "Mutasi Stok" -> "Riwayat keluar-masuk setiap barang";

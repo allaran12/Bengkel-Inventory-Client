@@ -8,6 +8,7 @@ import com.bengkel.inventory.desktop.dto.StockMovementDto;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 public class StockApi {
     private static final TypeReference<ApiResponse<PageDto<StockAdjustmentDto>>> ADJUSTMENT_PAGE = new TypeReference<>() { };
@@ -38,6 +39,15 @@ public class StockApi {
         if (startDate != null && !startDate.isBlank()) path.append("&startDate=").append(encode(startDate));
         if (endDate != null && !endDate.isBlank()) path.append("&endDate=").append(encode(endDate));
         return apiClient.get(path.toString(), MOVEMENT_PAGE);
+    }
+    public String exportMovements(Long productId, Long categoryId, String type, String startDate, String endDate) {
+        StringBuilder path = new StringBuilder("/api/stock-movements?format=csv");
+        if (productId != null) path.append("&productId=").append(productId);
+        if (categoryId != null) path.append("&categoryId=").append(categoryId);
+        if (type != null && !type.isBlank()) path.append("&tipe=").append(encode(type));
+        if (startDate != null && !startDate.isBlank()) path.append("&startDate=").append(encode(startDate));
+        if (endDate != null && !endDate.isBlank()) path.append("&endDate=").append(encode(endDate));
+        return apiClient.getText(path.toString(), Duration.ofSeconds(60));
     }
     private String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20"); }
 }
