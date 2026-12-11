@@ -18,7 +18,6 @@ import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.MoneyFormatter;
 import com.bengkel.inventory.desktop.util.SwingTask;
-import com.formdev.flatlaf.FlatClientProperties;
 import com.github.lgooddatepicker.components.DatePicker;
 import com.github.lgooddatepicker.components.DatePickerSettings;
 import java.awt.BorderLayout;
@@ -200,7 +199,6 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private static void styleDatePicker(DatePicker picker) {
-        picker.getComponentDateTextField().putClientProperty(FlatClientProperties.STYLE, "arc: 10;");
         picker.getComponentDateTextField().setFont(UiTypography.BODY);
         picker.getComponentDateTextField().setPreferredSize(new Dimension(160, UiSpacing.INPUT_HEIGHT));
     }

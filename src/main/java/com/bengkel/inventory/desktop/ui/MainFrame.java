@@ -395,11 +395,11 @@ public class MainFrame extends JFrame {
         profile.add(new JLabel(svgIcon("chevron-down.svg", UiColors.TEXT_SECONDARY)), BorderLayout.EAST);
         profile.setFont(UiTypography.SMALL.deriveFont(Font.BOLD));
         profile.setBorder(BorderFactory.createEmptyBorder(UiSpacing.XS, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
-        profile.setBackground(UiColors.BG_SURFACE);
+        profile.setBackground(UiColors.BG_APP);
         profile.setOpaque(true);
         profile.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseEntered(java.awt.event.MouseEvent event) { profile.setBackground(UiColors.PROFILE_HOVER); }
-            @Override public void mouseExited(java.awt.event.MouseEvent event) { profile.setBackground(UiColors.BG_SURFACE); }
+            @Override public void mouseExited(java.awt.event.MouseEvent event) { profile.setBackground(UiColors.BG_APP); }
         });
         profile.setToolTipText("Profil dan pengaturan");
         profile.getAccessibleContext().setAccessibleName("Buka profil " + login.username());

@@ -3,7 +3,6 @@ package com.bengkel.inventory.desktop.ui.component;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
-import com.formdev.flatlaf.FlatClientProperties;
 import java.awt.FlowLayout;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -24,6 +23,8 @@ public class SegmentedControl extends JPanel {
         JToggleButton button = new JToggleButton(label);
         button.setFont(UiTypography.SMALL);
         button.setFocusPainted(false);
+        button.putClientProperty("JButton.buttonType", "roundRect");
+        button.putClientProperty("JButton.arc", UiSpacing.TOPBAR_PROFILE_CHIP_RADIUS);
         button.setMargin(new java.awt.Insets(UiSpacing.XS, UiSpacing.MD, UiSpacing.XS, UiSpacing.MD));
         button.addChangeListener(event -> style(button));
         group.add(button);
@@ -42,7 +43,6 @@ public class SegmentedControl extends JPanel {
     private static void style(JToggleButton button) {
         button.setBackground(button.isSelected() ? UiColors.PRIMARY : UiColors.BG_SURFACE);
         button.setForeground(button.isSelected() ? UiColors.ON_PRIMARY : UiColors.TEXT_SECONDARY);
-        button.putClientProperty(FlatClientProperties.STYLE, "arc: 18;");
         button.setContentAreaFilled(true);
     }
 }
