@@ -503,8 +503,7 @@ public class MainFrame extends JFrame {
             case "Dashboard" -> "Ringkasan stok dan transaksi";
             case "Kategori" -> "Kelola kategori barang";
             case "Supplier" -> "Kelola data pemasok barang bengkel";
-            case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient));
-                    case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
+            case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
             case "Penjualan" -> "Catat penjualan dan pantau barang keluar";
             case "Pembelian" -> "Catat pembelian dan pantau barang masuk";
             case "Mutasi Stok" -> "Riwayat keluar-masuk setiap barang";

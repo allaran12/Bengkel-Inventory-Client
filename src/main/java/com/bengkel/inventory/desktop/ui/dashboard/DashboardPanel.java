@@ -3,22 +3,21 @@ package com.bengkel.inventory.desktop.ui.dashboard;
 import com.bengkel.inventory.desktop.api.DashboardApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.DashboardSummaryDto;
 import com.bengkel.inventory.desktop.dto.LowStockItemDto;
 import com.bengkel.inventory.desktop.dto.RecentTransactionDto;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
-import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
 import com.bengkel.inventory.desktop.ui.component.ErrorStatePanel;
 import com.bengkel.inventory.desktop.ui.component.LoadingOverlay;
 import com.bengkel.inventory.desktop.util.MoneyFormatter;
+import com.bengkel.inventory.desktop.util.SwingTask;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.event.ActionEvent;
-import java.time.LocalDate;
 import java.util.Optional;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -29,7 +28,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
 
 public class DashboardPanel extends BasePagePanel {
 
@@ -40,7 +38,7 @@ public class DashboardPanel extends BasePagePanel {
     public DashboardPanel(DashboardApi dashboardApi) {
         super("", "");
         this.dashboardApi = dashboardApi;
-        this.loadingOverlay = new LoadingOverlay();
+        this.loadingOverlay = new LoadingOverlay("Memuat dashboard…");
         initUI();
         loadData();
     }
@@ -72,7 +70,7 @@ public class DashboardPanel extends BasePagePanel {
         contentPanel.add(Box.createVerticalStrut(UiSpacing.LG));
 
         JLabel tblBarangLabel = new JLabel("Barang Perlu Dibeli");
-        tblBarangLabel.setFont(UiTypography.LABEL_BOLD);
+        tblBarangLabel.setFont(UiTypography.BODY.deriveFont(Font.BOLD));
         contentPanel.add(tblBarangLabel);
         contentPanel.add(Box.createVerticalStrut(UiSpacing.SM));
 
@@ -84,7 +82,7 @@ public class DashboardPanel extends BasePagePanel {
         contentPanel.add(Box.createVerticalStrut(UiSpacing.LG));
 
         JLabel tblTransLabel = new JLabel("Transaksi Terbaru");
-        tblTransLabel.setFont(UiTypography.LABEL_BOLD);
+        tblTransLabel.setFont(UiTypography.BODY.deriveFont(Font.BOLD));
         contentPanel.add(tblTransLabel);
         contentPanel.add(Box.createVerticalStrut(UiSpacing.SM));
 
@@ -97,7 +95,6 @@ public class DashboardPanel extends BasePagePanel {
         JScrollPane scroller = new JScrollPane(contentPanel);
         scroller.getVerticalScrollBar().setUnitIncrement(16);
         setContent(scroller);
-        add(loadingOverlay, BorderLayout.CENTER);
     }
 
     private JPanel createCard(String label, String value, Color bgColor) {
@@ -107,7 +104,7 @@ public class DashboardPanel extends BasePagePanel {
         card.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.MD, UiSpacing.MD, UiSpacing.MD));
 
         JLabel lblLabel = new JLabel(label);
-        lblLabel.setFont(UiTypography.LABEL);
+        lblLabel.setFont(UiTypography.SMALL);
         lblLabel.setForeground(Color.WHITE);
         lblLabel.setAlignmentX(0);
 
@@ -123,25 +120,16 @@ public class DashboardPanel extends BasePagePanel {
     }
 
     private void loadData() {
-        loadingOverlay.start(this);
-        new SwingWorker<DashboardSummaryDto, Void>() {
-            @Override
-            protected DashboardSummaryDto doInBackground() throws Exception {
-                return dashboardApi.getSummary(Optional.empty(), Optional.empty());
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    summary = get();
+        setContent(loadingOverlay);
+        new SwingTask<>(
+                () -> dashboardApi.getSummary(Optional.empty(), Optional.empty()),
+                result -> {
+                    summary = result;
                     refreshUI();
-                    loadingOverlay.stop();
-                } catch (Exception e) {
-                    loadingOverlay.stop();
-                    setContent(new ErrorStatePanel("Gagal memuat dashboard", e.getMessage(), () -> loadData()));
-                }
-            }
-        }.execute();
+                },
+                error -> setContent(new ErrorStatePanel("Gagal memuat dashboard: " + error.getMessage(), this::loadData)),
+                null
+        ).execute();
     }
 
     private void refreshUI() {
@@ -149,7 +137,7 @@ public class DashboardPanel extends BasePagePanel {
         setContent(createContentWithData());
     }
 
-    private JPanel createContentWithData() {
+    private JScrollPane createContentWithData() {
         JPanel contentPanel = new JPanel();
         contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
         contentPanel.setOpaque(false);
@@ -169,7 +157,7 @@ public class DashboardPanel extends BasePagePanel {
         contentPanel.add(Box.createVerticalStrut(UiSpacing.LG));
 
         JLabel tblBarangLabel = new JLabel("Barang Perlu Dibeli");
-        tblBarangLabel.setFont(UiTypography.LABEL_BOLD);
+        tblBarangLabel.setFont(UiTypography.BODY.deriveFont(Font.BOLD));
         contentPanel.add(tblBarangLabel);
         contentPanel.add(Box.createVerticalStrut(UiSpacing.SM));
 
@@ -181,7 +169,7 @@ public class DashboardPanel extends BasePagePanel {
         contentPanel.add(Box.createVerticalStrut(UiSpacing.LG));
 
         JLabel tblTransLabel = new JLabel("Transaksi Terbaru");
-        tblTransLabel.setFont(UiTypography.LABEL_BOLD);
+        tblTransLabel.setFont(UiTypography.BODY.deriveFont(Font.BOLD));
         contentPanel.add(tblTransLabel);
         contentPanel.add(Box.createVerticalStrut(UiSpacing.SM));
 
