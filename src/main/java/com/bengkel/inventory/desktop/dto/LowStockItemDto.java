@@ -5,5 +5,6 @@ public record LowStockItemDto(
     String kodeBarang,
     String namaBarang,
     int stok,
-    int stokMinimum
+    int stokMinimum,
+    String satuan
 ) {}

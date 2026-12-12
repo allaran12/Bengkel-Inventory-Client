@@ -15,11 +15,13 @@ import com.bengkel.inventory.desktop.dto.CategoryDto;
 import com.bengkel.inventory.desktop.dto.SupplierDto;
 import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
+import com.bengkel.inventory.desktop.util.MoneyFormatter;
 import com.bengkel.inventory.desktop.util.SwingTask;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,10 +42,12 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingConstants;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JList;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 
 public class ReportPanel extends BasePagePanel {
     private final ReportApi api;
@@ -115,6 +119,13 @@ public class ReportPanel extends BasePagePanel {
             show.addActionListener(e -> { page=0; load(); }); filters.add(show);
             JButton export = new JButton("Ekspor CSV"); export.addActionListener(e -> export()); filters.add(export);
             JTable table = new JTable(model); com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
+            DefaultTableCellRenderer moneyRenderer = new DefaultTableCellRenderer() {
+                @Override protected void setValue(Object value) {
+                    setText(value instanceof BigDecimal amount ? MoneyFormatter.format(amount) : "—");
+                }
+            };
+            moneyRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
+            table.setDefaultRenderer(BigDecimal.class, moneyRenderer);
             table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter(){
                 @Override public void mouseClicked(java.awt.event.MouseEvent event){int column=table.getColumnModel().getColumnIndexAtX(event.getX());if(column<0||column>=model.getColumnCount())return;String key=model.getKeyAt(table.convertColumnIndexToModel(column));if(key==null)return;String current=sort.substring(sort.indexOf(',')+1);sort=key+","+(current.equalsIgnoreCase("asc")?"desc":"asc");page=0;load();}
             });
@@ -177,13 +188,27 @@ public class ReportPanel extends BasePagePanel {
         }
     }
 
-    private static final class ReportTableModel extends AbstractTableModel {
+    static final class ReportTableModel extends AbstractTableModel {
         private List<JsonNode> rows=List.of(); private List<String> columns=List.of();
         void setRows(List<JsonNode> rows){this.rows=List.copyOf(rows);this.columns=rows.isEmpty()?List.of():new ArrayList<>(){{rows.get(0).fieldNames().forEachRemaining(this::add);}};fireTableStructureChanged();}
         @Override public int getRowCount(){return rows.size();}
         @Override public int getColumnCount(){return columns.size();}
         String getKeyAt(int column){return columns.get(column);}
         @Override public String getColumnName(int column){String key=columns.get(column);return switch(key){case "nomorTransaksi"->"No. Transaksi";case "namaBarang"->"Barang";case "namaKategori"->"Kategori";case "namaSupplier"->"Supplier";case "jumlahBarang"->"Jumlah";case "totalModal"->"Modal";case "totalKeuntungan"->"Keuntungan";case "hargaLama"->"Harga Lama";case "hargaBaru"->"Harga Baru";case "stockStatus"->"Status Stok";case "stokMinimum"->"Stok Minimum";case "tipeHarga"->"Jenis Harga";case "tanggal"->"Tanggal";default->Character.toUpperCase(key.charAt(0))+key.substring(1);};}
-        @Override public Object getValueAt(int row,int col){JsonNode value=rows.get(row).get(columns.get(col)); if(value==null||value.isNull())return "—"; String text=value.isTextual()?value.asText():value.toString(); return text.replace('T',' ');}
+        @Override public Class<?> getColumnClass(int column) {
+            return switch (getKeyAt(column)) {
+                case "hargaBeli", "hargaJual", "hargaLama", "hargaBaru",
+                        "total", "totalModal", "totalKeuntungan" -> BigDecimal.class;
+                default -> Object.class;
+            };
+        }
+
+        @Override public Object getValueAt(int row, int column) {
+            JsonNode value = rows.get(row).get(getKeyAt(column));
+            if (value == null || value.isNull()) return "—";
+            if (getColumnClass(column) == BigDecimal.class && value.isNumber()) return value.decimalValue();
+            String text = value.isTextual() ? value.asText() : value.toString();
+            return text.replace('T', ' ');
+        }
     }
 }
