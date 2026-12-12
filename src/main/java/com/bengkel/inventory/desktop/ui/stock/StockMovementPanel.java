@@ -124,6 +124,7 @@ public class StockMovementPanel extends BasePagePanel {
         setFilter(filters);
 
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); table.setFillsViewportHeight(true);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
         table.setFont(UiTypography.BODY); table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
@@ -136,8 +137,8 @@ public class StockMovementPanel extends BasePagePanel {
         });
         table.getColumnModel().getColumn(5).setCellRenderer(new MovementQuantityRenderer(true));
         table.getColumnModel().getColumn(6).setCellRenderer(new MovementQuantityRenderer(false));
-        JScrollPane scroll = new JScrollPane(table); scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
-        states.add(new LoadingOverlay("Memuat mutasi stok…"), "loading"); states.add(scroll, "table");
+        JScrollPane scroll = new JScrollPane(table); scroll.setBorder(null);
+        states.add(new LoadingOverlay("Memuat mutasi stok…"), "loading"); states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
         states.add(new EmptyStatePanel("Belum ada mutasi stok", "Mutasi pembelian, penjualan, dan penyesuaian akan tampil di sini.", null, null), "empty");
         setContent(states);
         pagination.setOnPageChanged((nextPage, nextSize) -> { page = nextPage; size = nextSize; load(nextPage); });

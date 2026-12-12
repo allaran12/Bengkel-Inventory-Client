@@ -219,9 +219,9 @@ public class ProductListPanel extends BasePagePanel {
         for (int column : new int[]{0, 1, 2, 3, 4, 5, 6, 7}) {
             table.getColumnModel().getColumn(column).setCellRenderer(cellRenderer);
         }
-        tableScroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        tableScroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat barang…"), "loading");
-        states.add(tableScroll, "table");
+        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(tableScroll), "table");
         states.add(emptyState, "empty");
         states.add(errorState, "error");
         setContent(states);

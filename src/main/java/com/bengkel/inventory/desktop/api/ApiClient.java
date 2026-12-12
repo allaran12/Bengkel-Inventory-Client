@@ -45,9 +45,16 @@ public class ApiClient {
         this.objectMapper = objectMapper;
     }
 
-    public void updateConfig(ClientConfig config) {
-        this.config = config;
-        this.httpClient = HttpClient.newBuilder().connectTimeout(config.connectTimeout()).build();
+    public ClientConfig config() {
+        return config;
+    }
+
+    public void updateTimeouts(ClientConfig updated) {
+        if (!config.baseUri().equals(updated.baseUri())) {
+            throw new IllegalArgumentException("Alamat server baru memerlukan sesi baru");
+        }
+        this.httpClient = HttpClient.newBuilder().connectTimeout(updated.connectTimeout()).build();
+        this.config = updated;
     }
 
     public void setOnUnauthorized(Runnable onUnauthorized) {

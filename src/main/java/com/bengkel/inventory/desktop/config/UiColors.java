@@ -29,8 +29,9 @@ public final class UiColors {
     public static final Color PROFILE_HOVER = Color.decode("#F5F7FA");
     public static final Color ON_PRIMARY = Color.WHITE;
     public static final Color SHADOW = new Color(15, 23, 42, 14);
-    public static final Color CARD_BORDER = Color.decode("#E8ECF0");
-    public static final Color DRAWER_DIMMER = new Color(0, 0, 0, 87);
+    public static final Color CARD_BORDER = Color.decode("#E3E8EE");
+    public static final Color SURFACE_HOVER = Color.decode("#F8FAFC");
+    public static final Color DRAWER_DIMMER = new Color(0, 0, 0, 77);
     public static final Color INFO = PRIMARY;
     public static final Color INFO_BG = PRIMARY_SOFT;
     public static final Color INACTIVE = TEXT_SECONDARY;

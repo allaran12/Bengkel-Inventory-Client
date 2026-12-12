@@ -146,6 +146,7 @@ public final class SalePanel extends BasePagePanel {
         apply.addActionListener(event -> load(0)); filters.add(apply);
         setFilter(filters);
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
@@ -180,9 +181,9 @@ public final class SalePanel extends BasePagePanel {
         table.getColumnModel().getColumn(5).setPreferredWidth(100);
         table.getColumnModel().getColumn(6).setPreferredWidth(90);
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat penjualan…"), "loading");
-        states.add(scroll, "table");
+        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
         states.add(emptyState, "empty");
         states.add(new JPanel(new BorderLayout()), "error");
         ((CardLayout) states.getLayout()).show(states, "table");
@@ -204,6 +205,7 @@ public final class SalePanel extends BasePagePanel {
         saveButton.addActionListener(event -> saveSale());
         cancelButton.addActionListener(event -> closeForm());
         itemsTable.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(itemsTable);
         itemsTable.setFillsViewportHeight(true);
         itemsTable.setFont(UiTypography.BODY);
         itemsTable.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
@@ -487,7 +489,7 @@ public final class SalePanel extends BasePagePanel {
         String[] columns = {"Kode", "Nama Barang", "Satuan", "Jumlah", "Harga Jual", "Modal", "Subtotal", "Keuntungan"};
         Object[][] rows = detail.details().stream().map(item -> new Object[]{item.kodeBarang(), item.namaBarang(), item.satuan(),
             item.jumlah(), item.hargaJual(), item.hargaModal(), item.subtotal(), item.keuntungan()}).toArray(Object[][]::new);
-        JTable details = new JTable(rows, columns); details.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); details.setEnabled(false);
+        JTable details = new JTable(rows, columns); details.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); com.bengkel.inventory.desktop.ui.component.TableStyle.apply(details); details.setEnabled(false);
         for (int column = 4; column < 8; column++) details.getColumnModel().getColumn(column).setCellRenderer(moneyRenderer());
         JPanel bottom = new JPanel(new GridBagLayout()); bottom.setOpaque(false); GridBagConstraints bc = constraints();
         bc.gridx = 0; bc.gridy = 0; bc.weightx = 1; bc.anchor = GridBagConstraints.LINE_END;

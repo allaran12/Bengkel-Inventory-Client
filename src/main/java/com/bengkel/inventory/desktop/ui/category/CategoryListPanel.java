@@ -114,6 +114,7 @@ public class CategoryListPanel extends BasePagePanel {
         setFilter(filters);
 
         table.setRowHeight(44);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
@@ -136,15 +137,16 @@ public class CategoryListPanel extends BasePagePanel {
         columns.getColumn(0).setPreferredWidth(380);
         columns.getColumn(1).setPreferredWidth(130);
         columns.getColumn(2).setPreferredWidth(230);
-        columns.getColumn(1).setCellRenderer(new StatusRenderer());
+        columns.getColumn(1).setCellRenderer(new com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer());
         columns.getColumn(2).setCellRenderer(new ActionRenderer());
         columns.getColumn(2).setCellEditor(new ActionEditor());
 
         JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        scrollPane.setBorder(null);
+        tableScroll.setOpaque(false);
         tableScroll.add(scrollPane, BorderLayout.CENTER);
         states.add(new LoadingOverlay("Memuat kategori…"), "loading");
-        states.add(tableScroll, "table");
+        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(tableScroll), "table");
         states.add(new EmptyStatePanel("Kategori belum ditemukan",
                 "Periksa pencarian dan filter, atau tambahkan kategori baru.", "Tambah Kategori", () -> editCategory(null)), "empty");
         ((CardLayout) states.getLayout()).show(states, "table");

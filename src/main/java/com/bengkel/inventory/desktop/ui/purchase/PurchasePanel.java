@@ -168,6 +168,7 @@ public class PurchasePanel extends BasePagePanel {
         endFilter.setDate(LocalDate.now());
 
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
@@ -213,9 +214,9 @@ public class PurchasePanel extends BasePagePanel {
             }
         });
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat pembelian…"), "loading");
-        states.add(scroll, "table");
+        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
         states.add(new JPanel(new BorderLayout()), "empty");
         states.add(new JPanel(new BorderLayout()), "error");
         ((CardLayout) states.getLayout()).show(states, "table");
@@ -252,6 +253,7 @@ public class PurchasePanel extends BasePagePanel {
         cancelButton.addActionListener(event -> closeForm());
 
         itemsTable.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(itemsTable);
         itemsTable.setFillsViewportHeight(true);
         itemsTable.setFont(UiTypography.BODY);
         itemsTable.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
@@ -774,6 +776,7 @@ public class PurchasePanel extends BasePagePanel {
             item.satuan(), item.jumlah(), item.hargaBeli(), item.subtotal()}).toArray(Object[][]::new);
         JTable detailTable = new JTable(rows, columns);
         detailTable.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
+        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(detailTable);
         detailTable.setEnabled(false);
         DefaultTableCellRenderer detailMoneyRenderer = moneyCellRenderer();
         detailTable.getColumnModel().getColumn(4).setCellRenderer(detailMoneyRenderer);
