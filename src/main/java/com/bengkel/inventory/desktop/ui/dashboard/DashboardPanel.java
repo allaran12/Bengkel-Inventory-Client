@@ -50,6 +50,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 public final class DashboardPanel extends BasePagePanel {
 
+    private static final int PREVIEW_ROWS = 5;
+
     private final DashboardApi dashboardApi;
     private final Consumer<String> navigate;
     private final Consumer<LowStockItemDto> recordPurchase;
@@ -280,16 +282,16 @@ public final class DashboardPanel extends BasePagePanel {
         List<RecentTransactionDto> recent = summary.transaksiTerbaru() == null ? List.of() : summary.transaksiTerbaru();
         JPanel lowPanel = tablePanel("Barang yang Perlu Dibeli", "Data Barang", lowStock.isEmpty()
                 ? new EmptyStatePanel("Semua stok aman", "Tidak ada barang di bawah stok minimum.", null, null)
-                : table(new LowStockTableModel(lowStock), false));
+                : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size()))), false));
         JPanel recentPanel = tablePanel("Transaksi Terbaru", "Laporan", recent.isEmpty()
                 ? new EmptyStatePanel("Belum ada transaksi", "Transaksi terbaru akan tampil di sini.", null, null)
-                : table(new RecentTransactionTableModel(recent), true));
+                : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true));
         GridBagConstraints left = new GridBagConstraints();
-        left.gridx = 0; left.gridy = 0; left.weightx = 0.6; left.fill = GridBagConstraints.HORIZONTAL;
+        left.gridx = 0; left.gridy = 0; left.weightx = 0.6; left.fill = GridBagConstraints.BOTH;
         left.anchor = GridBagConstraints.NORTH; left.insets = new Insets(0, 0, 0, UiSpacing.SM);
         tablesPanel.add(lowPanel, left);
         GridBagConstraints right = new GridBagConstraints();
-        right.gridx = 1; right.gridy = 0; right.weightx = 0.4; right.fill = GridBagConstraints.HORIZONTAL;
+        right.gridx = 1; right.gridy = 0; right.weightx = 0.4; right.fill = GridBagConstraints.BOTH;
         right.anchor = GridBagConstraints.NORTH; right.insets = new Insets(0, UiSpacing.SM, 0, 0);
         tablesPanel.add(recentPanel, right);
         GridBagConstraints filler = new GridBagConstraints();
@@ -300,6 +302,8 @@ public final class DashboardPanel extends BasePagePanel {
 
     private JPanel tablePanel(String title, String target, Component body) {
         RoundedPanel panel = new RoundedPanel();
+        panel.setOutline(UiColors.BG_SURFACE);
+        panel.setShadow(false);
         panel.setLayout(new BorderLayout(UiSpacing.SM, UiSpacing.SM));
         panel.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.MD, UiSpacing.MD, UiSpacing.MD));
         JPanel heading = new JPanel(new BorderLayout()); heading.setOpaque(false);
@@ -309,12 +313,14 @@ public final class DashboardPanel extends BasePagePanel {
         link.addActionListener(event -> navigate.accept(target));
         heading.add(label, BorderLayout.WEST); heading.add(link, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
-        body.setPreferredSize(new Dimension(0, body instanceof JScrollPane ? Math.min(400, body.getPreferredSize().height) : UiSpacing.DASHBOARD_EMPTY_PANEL_HEIGHT));
+        if (body instanceof EmptyStatePanel) {
+            body.setPreferredSize(new Dimension(0, UiSpacing.DASHBOARD_EMPTY_PANEL_HEIGHT));
+        }
         panel.add(body, BorderLayout.CENTER);
         return panel;
     }
 
-    private JScrollPane table(AbstractTableModel model, boolean recent) {
+    private JPanel table(AbstractTableModel model, boolean recent) {
         JTable table = new JTable(model);
         TableStyle.apply(table);
         for (int column = 0; column < table.getColumnCount(); column++) {
@@ -344,11 +350,13 @@ public final class DashboardPanel extends BasePagePanel {
                 }
             });
         }
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(null); scroll.setPreferredSize(new Dimension(0, table.getRowHeight() * Math.min(10, Math.max(1, model.getRowCount())) + 28));
-        scroll.getVerticalScrollBar().setPreferredSize(new Dimension(UiSpacing.SIDEBAR_SCROLLBAR_WIDTH, 0));
-        scroll.getVerticalScrollBar().setUnitIncrement(UiSpacing.MD);
-        return scroll;
+        JPanel preview = new JPanel(new BorderLayout());
+        preview.setOpaque(false);
+        preview.add(table.getTableHeader(), BorderLayout.NORTH);
+        preview.add(table, BorderLayout.CENTER);
+        preview.setPreferredSize(new Dimension(0,
+                table.getTableHeader().getPreferredSize().height + table.getRowHeight() * model.getRowCount()));
+        return preview;
     }
 
     @Override protected boolean isAffected(AppEventBus.DataChanged event) {
@@ -368,7 +376,15 @@ public final class DashboardPanel extends BasePagePanel {
         @Override public String getColumnName(int c) { return switch (c) { case 0 -> "Kode"; case 1 -> "Nama Barang"; case 2 -> "Stok"; case 3 -> "Min."; case 4 -> "Status"; default -> ""; }; }
         @Override public Object getValueAt(int r, int c) {
             LowStockItemDto item = items.get(r);
-            return switch (c) { case 0 -> item.kodeBarang(); case 1 -> item.namaBarang(); case 2 -> item.stok() + " pcs"; case 3 -> item.stokMinimum(); case 4 -> item.stok() == 0 ? "Habis" : "Rendah"; default -> "Catat Pembelian"; };
+            return switch (c) {
+                case 0 -> item.kodeBarang();
+                case 1 -> item.namaBarang();
+                case 2 -> item.satuan() == null || item.satuan().isBlank()
+                        ? Integer.toString(item.stok()) : item.stok() + " " + item.satuan();
+                case 3 -> item.stokMinimum();
+                case 4 -> item.stok() == 0 ? "Habis" : "Rendah";
+                default -> "Catat Pembelian";
+            };
         }
     }
 

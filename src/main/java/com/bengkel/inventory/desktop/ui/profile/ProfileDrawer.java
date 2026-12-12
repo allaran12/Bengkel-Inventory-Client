@@ -196,7 +196,7 @@ public final class ProfileDrawer extends JPanel {
             }
         }, result -> {
             if (result.history() != null) showHistory(result.history());
-            MessageDialog.info(this, "Cadangan berhasil dibuat. " + result.backup().filename() + " · "
+            MessageDialog.info(owner, "Cadangan berhasil dibuat. " + result.backup().filename() + " · "
                     + description(result.backup()) + (result.history() == null ? " · Riwayat lokal gagal disimpan." : ""));
         });
     }
@@ -204,17 +204,17 @@ public final class ProfileDrawer extends JPanel {
     private void restore() {
         String selected = filename.getText().strip();
         if (!BackupDto.isValidFilename(selected)) {
-            MessageDialog.error(this, "Pilih cadangan atau masukkan nama file bengkel_inventory_yyyyMMdd_HHmmss.sql.");
+            MessageDialog.error(owner, "Pilih cadangan atau masukkan nama file bengkel_inventory_yyyyMMdd_HHmmss.sql.");
             filename.requestFocusInWindow();
             return;
         }
-        if (!ConfirmDialog.confirm(this, "Pulihkan data?", "Data saat ini akan diganti dengan isi " + selected
+        if (!ConfirmDialog.confirm(owner, "Pulihkan data?", "Data saat ini akan diganti dengan isi " + selected
                 + ". Cadangan pengaman akan dibuat sebelum pemulihan.", "Lanjutkan", true)) return;
-        if (!ConfirmDialog.confirmTyped(this, "Konfirmasi pemulihan",
+        if (!ConfirmDialog.confirmTyped(owner, "Konfirmasi pemulihan",
                 "Pulihkan data dari " + selected + "?", "Pulihkan Data", "PULIHKAN")) return;
         runOperation(() -> backups.restore(selected), result -> {
             onRestored.run();
-            MessageDialog.info(this, "Data berhasil dipulihkan dari " + result.filename() + ".");
+            MessageDialog.info(owner, "Data berhasil dipulihkan dari " + result.filename() + ".");
         });
     }
 
@@ -230,7 +230,7 @@ public final class ProfileDrawer extends JPanel {
         panel.add(indicator, BorderLayout.SOUTH);
         progress.setContentPane(panel);
         progress.pack();
-        progress.setLocationRelativeTo(this);
+        progress.setLocationRelativeTo(owner);
         new SwingTask<>(operation, result -> {
             progress.dispose();
             if (owner.isDisplayable()) onSuccess.accept(result);
@@ -240,12 +240,12 @@ public final class ProfileDrawer extends JPanel {
             if (error instanceof ApiException apiError) {
                 if (apiError.status() == 401) return;
                 if ("TIMEOUT".equals(apiError.code())) {
-                    MessageDialog.error(this, "Server belum memberikan hasil. Periksa log server sebelum mengulang proses.");
+                    MessageDialog.error(owner, "Server belum memberikan hasil. Periksa log server sebelum mengulang proses.");
                 } else {
-                    MessageDialog.error(this, apiError);
+                    MessageDialog.error(owner, apiError);
                 }
             } else {
-                MessageDialog.error(this, "Proses gagal. Periksa koneksi server.");
+                MessageDialog.error(owner, "Proses gagal. Periksa koneksi server.");
             }
         }, progress::dispose).execute();
         progress.setVisible(true);
