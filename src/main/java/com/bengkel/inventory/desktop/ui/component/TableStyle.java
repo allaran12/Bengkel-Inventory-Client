@@ -26,6 +26,7 @@ import javax.swing.table.JTableHeader;
 
 public final class TableStyle {
     private static final String HOVER_ROW = "inventaris.hoverRow";
+    private static final String PADDING = "inventaris.tablePadding";
     private static final String ALIGNMENT = "inventaris.tableAlignment";
 
     private TableStyle() { }
@@ -57,7 +58,7 @@ public final class TableStyle {
             Component result = headerRenderer.getTableCellRendererComponent(source, value, selected, focused, row, column);
             if (result instanceof JLabel label) {
                 label.setHorizontalAlignment(alignment(source, column));
-                label.setBorder(headerBorder());
+                label.setBorder(headerBorder(source));
                 label.setToolTipText(tooltip(source, label, column));
             }
             return result;
@@ -104,9 +105,17 @@ public final class TableStyle {
         return BorderFactory.createEmptyBorder(0, padding, 0, padding);
     }
 
-    private static Border headerBorder() {
+    public static void setPadding(JTable table, int padding) {
+        table.putClientProperty(PADDING, BorderFactory.createEmptyBorder(0, UIScale.scale(padding), 0, UIScale.scale(padding)));
+    }
+
+    private static Border cellPadding(JTable table) {
+        return table.getClientProperty(PADDING) instanceof Border padding ? padding : cellPadding();
+    }
+
+    private static Border headerBorder(JTable table) {
         return BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, UiColors.BORDER), cellPadding());
+                BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, UiColors.BORDER), cellPadding(table));
     }
 
     public static String tooltip(JTable table, JLabel label, int column) {
@@ -175,7 +184,7 @@ public final class TableStyle {
                 boolean focused, int row, int column) {
             super.getTableCellRendererComponent(table, value, selected, focused, row, column);
             setBorder(focused ? BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(UiColors.PRIMARY), cellPadding()) : cellPadding());
+                    BorderFactory.createLineBorder(UiColors.PRIMARY), cellPadding(table)) : cellPadding(table));
             setBackground(rowBackground(table, row, selected));
             setForeground(UiColors.TEXT_PRIMARY);
             setHorizontalAlignment(alignment(table, column));

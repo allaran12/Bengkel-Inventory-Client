@@ -5,7 +5,6 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import java.awt.FlowLayout;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;

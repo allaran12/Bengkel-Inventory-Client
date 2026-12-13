@@ -40,9 +40,9 @@ public class RoundedPanel extends JPanel {
         copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int width = getWidth();
         int height = getHeight();
-        int arc = UIScale.scale(radius);
         int inset = shadow ? UIScale.scale(4) : 0;
         int depth = shadow ? UIScale.scale(UiMetrics.SHADOW_DEPTH) : 0;
+        int arc = Math.min(Math.min(width - inset * 2, height - depth), UIScale.scale(radius * 2));
         if (shadow && width > inset * 2 && height > depth) {
             softShadow.paint(copy, width, height, arc, lifted ? UIScale.scale(2) : 0);
         }

@@ -20,12 +20,16 @@ public class BadgeCellRenderer extends JPanel implements TableCellRenderer {
     @Override
     public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
             boolean focused, int row, int column) {
-        String text = value == null ? "" : value.toString();
+        String text = switch (value == null ? "" : value.toString()) {
+            case "ACTIVE" -> "Aktif";
+            case "INACTIVE" -> "Nonaktif";
+            default -> value == null ? "" : value.toString();
+        };
         switch (text) {
             case "Habis", "Penjualan" -> style(text, UiColors.DANGER_BG, UiColors.DANGER);
             case "Stok Rendah" -> style(text, UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK);
-            case "Pembelian", "Aman", "Aktif" -> style(text, UiColors.SUCCESS_BG, UiColors.SUCCESS);
-            case "Nonaktif" -> style(text, UiColors.INACTIVE_BG, UiColors.INACTIVE);
+            case "Pembelian", "Aman", "Aktif", "Selesai" -> style(text, UiColors.SUCCESS_BG, UiColors.SUCCESS);
+            case "Nonaktif", "Dibatalkan" -> style(text, UiColors.INACTIVE_BG, UiColors.INACTIVE);
             default -> style(text, UiColors.INFO_BG, UiColors.INFO);
         }
         return apply(table, row, selected);

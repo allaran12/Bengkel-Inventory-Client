@@ -52,7 +52,6 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
 
 public class StockAdjustmentPanel extends BasePagePanel {
     private static final String[] COLUMNS = {"Tanggal", "Kode", "Barang", "Stok Sistem", "Stok Fisik", "Selisih", "Alasan", "Oleh"};

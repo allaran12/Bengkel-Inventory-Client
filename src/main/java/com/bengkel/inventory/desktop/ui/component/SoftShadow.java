@@ -2,7 +2,10 @@ package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.formdev.flatlaf.util.UIScale;
+import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
+import java.awt.LinearGradientPaint;
+import java.awt.Color;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
@@ -30,17 +33,31 @@ final class SoftShadow {
             image.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int depth = UIScale.scale(com.bengkel.inventory.desktop.config.UiMetrics.SHADOW_DEPTH);
             int side = UIScale.scale(4);
+            BufferedImage layerImage = new BufferedImage(pixelWidth, pixelHeight, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D layerGraphics = layerImage.createGraphics();
+            layerGraphics.scale(scale, scale);
+            layerGraphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             for (int layer = OFFSETS.length - 1; layer >= 0; layer--) {
+                layerGraphics.setComposite(AlphaComposite.Clear);
+                layerGraphics.fillRect(0, 0, width, height);
+                layerGraphics.setComposite(AlphaComposite.Src);
                 int offset = UIScale.scale(OFFSETS[layer]) - lift;
-                for (int step = BLUR_STEPS; step >= 1; step--) {
+                for (int step = BLUR_STEPS; step >= 0; step--) {
                     int spread = UIScale.scale(step);
-                    image.setColor(UiColors.withAlpha(UiColors.PRIMARY_DARK,
-                            (ALPHAS[layer] * (BLUR_STEPS + 1 - step) + 25) / 32));
-                    image.fillRoundRect(side - spread, offset - spread,
+                    int alpha = ALPHAS[layer] * (BLUR_STEPS - step) / BLUR_STEPS;
+                    layerGraphics.setColor(UiColors.withAlpha(UiColors.PRIMARY_DARK, alpha));
+                    layerGraphics.fillRoundRect(side - spread, offset - spread,
                             width - 2 * side + 2 * spread, height - depth + 2 * spread,
                             arc + spread * 2, arc + spread * 2);
                 }
+                image.drawImage(layerImage, 0, 0, width, height, null);
             }
+            layerGraphics.dispose();
+            image.setComposite(AlphaComposite.DstIn);
+            int fade = Math.min(height, UIScale.scale(10));
+            image.setPaint(new LinearGradientPaint(0, height - fade, 0, height,
+                    new float[]{0, 1}, new Color[]{UiColors.BG_SURFACE, UiColors.TRANSPARENT}));
+            image.fillRect(0, 0, width, height);
             image.dispose();
         }
         graphics.drawImage(cache, 0, 0, width, height, null);

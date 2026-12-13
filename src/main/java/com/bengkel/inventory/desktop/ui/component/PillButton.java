@@ -48,7 +48,8 @@ public class PillButton extends JButton {
         Color pressed = "primary".equals(kind) ? UiColors.PRIMARY_DARK
                 : "danger".equals(kind) ? UiColors.DANGER : UiColors.PRIMARY_SOFT;
         button.putClientProperty(FlatClientProperties.STYLE, Map.ofEntries(
-                entry("arc", UiMetrics.PILL_RADIUS), entry("minimumWidth", 0), entry("background", background),
+                entry("arc", UiMetrics.PILL_RADIUS), entry("minimumWidth", 0),
+                entry("minimumHeight", UiSpacing.BUTTON_HEIGHT), entry("background", background),
                 entry("foreground", foreground), entry("borderColor", border), entry("hoverBackground", hover),
                 entry("pressedBackground", pressed), entry("focusedBackground", hover),
                 entry("disabledBackground", UiColors.DISABLED_BUTTON), entry("disabledText", UiColors.TEXT_DISABLED)));
@@ -65,6 +66,9 @@ public class PillButton extends JButton {
     }
 
     public static void styleCalendar(com.github.lgooddatepicker.components.DatePicker picker) {
+        javax.swing.JTextField date = picker.getComponentDateTextField();
+        date.setBorder(javax.swing.UIManager.getBorder("TextField.border"));
+        date.putClientProperty(FlatClientProperties.STYLE, "arc:" + UiMetrics.FORM_RADIUS);
         JButton toggle = picker.getComponentToggleCalendarButton();
         toggle.setText("");
         toggle.setIcon(new com.formdev.flatlaf.extras.FlatSVGIcon(

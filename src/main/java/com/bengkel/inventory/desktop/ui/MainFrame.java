@@ -53,7 +53,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -304,6 +303,7 @@ public class MainFrame extends JFrame {
         menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
         menuPanel.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(UiSpacing.SM), 0, UIScale.scale(UiSpacing.SM)));
         boolean operator = "OPERATOR".equals(login.namaRole());
+        List<JLabel> groups = new ArrayList<>();
         for (MenuItem item : MENU) {
             if (item.page() == null) {
                 if (operator && !List.of("RINGKASAN", "TRANSAKSI", "DATA MASTER").contains(item.label())) continue;
@@ -312,17 +312,25 @@ public class MainFrame extends JFrame {
                 heading.setForeground(UiColors.SIDEBAR_GROUP);
                 heading.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(UiSpacing.SIDEBAR_GROUP_GAP), UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.XS), 0));
                 heading.setAlignmentX(LEFT_ALIGNMENT);
+                groups.add(heading);
                 menuPanel.add(heading);
                 continue;
             }
             if (operator && !List.of("Dashboard", "Penjualan", "Data Barang").contains(item.page())) continue;
             menuPanel.add(createNavigationButton(item));
-            menuPanel.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
         }
         JScrollPane menuScroll = new JScrollPane(menuPanel);
         TableStyle.scrollPane(menuScroll);
         menuScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         menuScroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(UiSpacing.MD));
+        menuScroll.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                int gap = menuScroll.getHeight() < UIScale.scale(620) ? UiSpacing.SM : UiSpacing.SIDEBAR_GROUP_GAP;
+                for (JLabel heading : groups) heading.setBorder(BorderFactory.createEmptyBorder(
+                        UIScale.scale(gap), UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.XS), 0));
+                menuPanel.revalidate();
+            }
+        });
         sidebar.add(menuScroll, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));

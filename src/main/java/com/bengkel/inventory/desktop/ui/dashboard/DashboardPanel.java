@@ -64,10 +64,11 @@ import javax.swing.table.TableColumn;
 public final class DashboardPanel extends BasePagePanel {
 
     private static final int PREVIEW_ROWS = 5;
+    private static final int COMPACT_CELL_PADDING = 2;
     private static final String ICONS = "com/bengkel/inventory/desktop/icons/";
-    private static final int[] RECENT_MIN_WIDTHS = {78, 115, 104, 68};
+    private static final int[] RECENT_MIN_WIDTHS = {80, 117, 96, 66};
     private static final int[] RECENT_WIDTHS = {96, 170, 130, 110};
-    private static final int[] STOCK_MIN_WIDTHS = {58, 92, 52, 35, 98, UiMetrics.DASHBOARD_ACTION_WIDTH};
+    private static final int[] STOCK_MIN_WIDTHS = {72, 86, 52, 35, 98, UiMetrics.DASHBOARD_ACTION_WIDTH};
     private static final int[] STOCK_WIDTHS = {82, 160, 70, 43, 106, UiMetrics.DASHBOARD_ACTION_WIDTH};
 
     private final DashboardApi dashboardApi;
@@ -373,10 +374,30 @@ public final class DashboardPanel extends BasePagePanel {
         preview.setPreferredSize(new Dimension(0, height + UIScale.scale(UiMetrics.SCROLLBAR_WIDTH)));
         preview.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent event) {
-                resizeColumns(table, minimum, preferred, preview.getViewport().getWidth());
+                int width = preview.getViewport().getWidth();
+                boolean compact = width < UIScale.scale(430);
+                if (recent) {
+                    table.setFont(compact ? UiTypography.SMALL : UiTypography.BODY);
+                    TableStyle.setPadding(table, compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING);
+                }
+                resizeColumns(table, recent && compact ? recentMinimums(table) : minimum, preferred, width);
             }
         });
         return preview;
+    }
+
+    private static int[] recentMinimums(JTable table) {
+        int[] widths = RECENT_MIN_WIDTHS.clone();
+        var metrics = table.getFontMetrics(table.getFont());
+        for (int column = 1; column < widths.length; column++) {
+            int measured = 0;
+            for (int row = 0; row < table.getRowCount(); row++) {
+                measured = Math.max(measured, metrics.stringWidth(String.valueOf(table.getValueAt(row, column))));
+            }
+            widths[column] = Math.max(widths[column], Math.min(RECENT_WIDTHS[column],
+                    UIScale.unscale(measured) + 2 * COMPACT_CELL_PADDING));
+        }
+        return widths;
     }
 
     private static void resizeColumns(JTable table, int[] minimum, int[] preferred, int viewportWidth) {

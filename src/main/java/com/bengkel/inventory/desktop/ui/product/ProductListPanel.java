@@ -68,7 +68,6 @@ import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellEditor;
 
 public class ProductListPanel extends BasePagePanel {
@@ -219,6 +218,8 @@ public class ProductListPanel extends BasePagePanel {
         }
         for (int column = 4; column <= 7; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
         TableStyle.align(table, 8, SwingConstants.CENTER);
+        table.getColumnModel().getColumn(0).setMinWidth(UIScale.scale(96));
+        table.getColumnModel().getColumn(7).setMinWidth(UIScale.scale(79));
         table.getColumnModel().getColumn(8).setMinWidth(UIScale.scale(101));
         table.getColumnModel().getColumn(9).setMinWidth(UIScale.scale(90));
         table.getColumnModel().getColumn(8).setCellRenderer(new StockBadgeRenderer());

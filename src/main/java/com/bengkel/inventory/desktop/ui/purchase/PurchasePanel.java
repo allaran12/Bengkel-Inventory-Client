@@ -492,7 +492,7 @@ public class PurchasePanel extends BasePagePanel {
         pendingProductId = initialProduct == null ? null : initialProduct.id();
         createButton.setText("Pembelian Baru");
         loadProducts();
-        supplier.setSelectedIndex(0);
+        if (supplier.getItemCount() > 0) supplier.setSelectedIndex(0);
         purchaseDate.setDate(LocalDate.now());
         itemsModel.clear();
         setFormEnabled(true);

@@ -37,7 +37,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
@@ -49,7 +48,6 @@ import javax.swing.SwingConstants;
 import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
 
 public class StockMovementPanel extends BasePagePanel {
     private static final String[] COLUMNS = {"Tanggal", "Kode", "Nama Barang", "Jenis", "No. Transaksi / Sumber", "Masuk", "Keluar", "Stok Sebelum", "Stok Sesudah", "Oleh"};
