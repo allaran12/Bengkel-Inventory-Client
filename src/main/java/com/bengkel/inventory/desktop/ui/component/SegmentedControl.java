@@ -35,7 +35,7 @@ public class SegmentedControl extends RoundedPanel {
                 "arc", UiMetrics.PILL_RADIUS, "minimumWidth", 0,
                 "background", UiColors.BG_SURFACE, "foreground", UiColors.TEXT_SECONDARY,
                 "borderColor", UiColors.TRANSPARENT, "hoverBackground", UiColors.SURFACE_HOVER,
-                "selectedBackground", UiColors.PRIMARY_DARK, "selectedForeground", UiColors.ON_PRIMARY,
+                "selectedBackground", UiColors.PRIMARY, "selectedForeground", UiColors.ON_PRIMARY,
                 "focusedBackground", UiColors.SURFACE_HOVER));
         Dimension preferred = button.getPreferredSize();
         button.setPreferredSize(new Dimension(preferred.width,

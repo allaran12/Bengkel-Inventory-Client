@@ -6,7 +6,6 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.formdev.flatlaf.util.UIScale;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -28,7 +27,6 @@ import javax.swing.KeyStroke;
 import javax.swing.Timer;
 
 public final class StatCard extends RoundedPanel {
-    private final Color base;
     private final JLabel amount = new JLabel();
     private final JLabel detail = new JLabel();
     private final Timer transition = new Timer(UiMetrics.ANIMATION_TICK, event -> updateHover());
@@ -37,9 +35,8 @@ public final class StatCard extends RoundedPanel {
     private float target;
     private long startedAt;
 
-    public StatCard(String title, String icon, Color background, Runnable open) {
-        super(background, UiMetrics.STAT_RADIUS);
-        base = background;
+    public StatCard(String title, String icon, Runnable open) {
+        super(UiColors.BG_SURFACE, UiMetrics.STAT_RADIUS);
         setOutline(null);
         setLayout(new BorderLayout());
         setFocusable(true);
@@ -57,7 +54,7 @@ public final class StatCard extends RoundedPanel {
         heading.setAlignmentX(LEFT_ALIGNMENT);
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(UiMetrics.ICON_BADGE_SIZE)));
         heading.add(new IconBadge(icon, UiMetrics.STAT_ICON_SIZE, UiMetrics.ICON_BADGE_SIZE,
-                UiMetrics.ICON_BADGE_SIZE, UiColors.BG_SURFACE, UiColors.PRIMARY_DARK), BorderLayout.WEST);
+                UiMetrics.ICON_BADGE_SIZE, UiColors.PRIMARY_SOFT, UiColors.PRIMARY), BorderLayout.WEST);
         JLabel label = new JLabel(title);
         label.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         label.setForeground(UiColors.TEXT_PRIMARY);
@@ -66,9 +63,10 @@ public final class StatCard extends RoundedPanel {
         stack.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
         amount.setAlignmentX(LEFT_ALIGNMENT);
         amount.setFont(UiTypography.STAT);
+        amount.setForeground(UiColors.TEXT_PRIMARY);
         stack.add(amount);
         detail.setAlignmentX(LEFT_ALIGNMENT);
-        detail.setForeground(UiColors.TEXT_QUIET);
+        detail.setForeground(UiColors.TEXT_SECONDARY);
         detail.setFont(UiTypography.SMALL);
         stack.add(detail);
         add(stack, BorderLayout.CENTER);
@@ -90,12 +88,11 @@ public final class StatCard extends RoundedPanel {
             @Override public void focusGained(FocusEvent event) { repaint(); }
             @Override public void focusLost(FocusEvent event) { repaint(); }
         });
-        showValue("…", "", UiColors.TEXT_PRIMARY);
+        showValue("…", "");
     }
 
-    public void showValue(String value, String caption, Color color) {
+    public void showValue(String value, String caption) {
         amount.setText(value);
-        amount.setForeground(color);
         amount.setToolTipText(value);
         detail.setText(caption);
     }
@@ -115,7 +112,7 @@ public final class StatCard extends RoundedPanel {
     private void updateHover() {
         float progress = Math.min(1, (System.nanoTime() - startedAt) / (UiMetrics.HOVER_MILLIS * 1_000_000f));
         hover = start + (target - start) * progress;
-        setSurface(UiColors.mix(base, UiColors.BG_SURFACE, hover * .04f));
+        setSurface(UiColors.mix(UiColors.BG_SURFACE, UiColors.SURFACE_HOVER, hover));
         if (progress >= 1) transition.stop();
     }
 

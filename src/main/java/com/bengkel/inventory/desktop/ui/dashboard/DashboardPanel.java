@@ -25,7 +25,6 @@ import com.formdev.flatlaf.util.UIScale;
 import com.github.lgooddatepicker.components.DatePicker;
 import com.github.lgooddatepicker.components.DatePickerSettings;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -142,12 +141,12 @@ public final class DashboardPanel extends BasePagePanel {
         controls.add(refreshButton);
         setFilter(controls);
 
-        productCard = addCard("Jenis Barang", "products.svg", UiColors.STAT_PRODUCTS, "Data Barang");
-        lowCard = addCard("Stok Rendah", "adjustment.svg", UiColors.STAT_LOW, "Data Barang");
-        emptyCard = addCard("Stok Habis", "stock.svg", UiColors.STAT_EMPTY, "Data Barang");
-        purchaseCard = addCard("Total Pembelian", "purchase.svg", UiColors.STAT_PURCHASE, "Pembelian");
-        saleCard = addCard("Total Penjualan", "sale.svg", UiColors.STAT_SALE, "Penjualan");
-        profitCard = addCard("Estimasi Keuntungan", "report.svg", UiColors.STAT_PROFIT, "Laporan");
+        productCard = addCard("Jenis Barang", "products.svg", "Data Barang");
+        lowCard = addCard("Stok Rendah", "adjustment.svg", "Data Barang");
+        emptyCard = addCard("Stok Habis", "stock.svg", "Data Barang");
+        purchaseCard = addCard("Total Pembelian", "purchase.svg", "Pembelian");
+        saleCard = addCard("Total Penjualan", "sale.svg", "Penjualan");
+        profitCard = addCard("Estimasi Keuntungan", "report.svg", "Laporan");
         profitCard.setToolTipText("Penjualan dikurangi harga modal saat transaksi");
 
         content.setOpaque(false);
@@ -258,21 +257,19 @@ public final class DashboardPanel extends BasePagePanel {
 
     private void render() {
         if (summary == null) return;
-        productCard.showValue(String.valueOf(summary.totalJenisBarang()), "Barang aktif", UiColors.TEXT_PRIMARY);
+        productCard.showValue(String.valueOf(summary.totalJenisBarang()), "Barang aktif");
         int low = summary.jumlahStokRendah();
-        lowCard.showValue(String.valueOf(low), low == 0 ? "Semua aman" : "Perlu diperiksa",
-                low == 0 ? UiColors.TEXT_QUIET : UiColors.LOW_STOCK);
+        lowCard.showValue(String.valueOf(low), low == 0 ? "Semua aman" : "Perlu diperiksa");
         int empty = summary.jumlahStokHabis();
-        emptyCard.showValue(String.valueOf(empty), empty == 0 ? "Semua aman" : "Segera isi ulang",
-                empty == 0 ? UiColors.TEXT_QUIET : UiColors.DANGER);
-        purchaseCard.showValue(MoneyFormatter.format(summary.nilaiPembelian()), "Pada periode ini", UiColors.TEXT_PRIMARY);
-        saleCard.showValue(MoneyFormatter.format(summary.nilaiPenjualan()), "Pada periode ini", UiColors.TEXT_PRIMARY);
-        profitCard.showValue(MoneyFormatter.format(summary.keuntungan()), "Berdasarkan transaksi", UiColors.SUCCESS);
+        emptyCard.showValue(String.valueOf(empty), empty == 0 ? "Semua aman" : "Segera isi ulang");
+        purchaseCard.showValue(MoneyFormatter.format(summary.nilaiPembelian()), "Pada periode ini");
+        saleCard.showValue(MoneyFormatter.format(summary.nilaiPenjualan()), "Pada periode ini");
+        profitCard.showValue(MoneyFormatter.format(summary.keuntungan()), "Berdasarkan transaksi");
         renderTables();
     }
 
-    private StatCard addCard(String title, String icon, Color color, String target) {
-        StatCard card = new StatCard(title, ICONS + icon, color, () -> navigate.accept(target));
+    private StatCard addCard(String title, String icon, String target) {
+        StatCard card = new StatCard(title, ICONS + icon, () -> navigate.accept(target));
         cardsPanel.add(card);
         return card;
     }

@@ -40,8 +40,8 @@ public final class SidebarNavButton extends JToggleButton {
         int padding = UIScale.scale(UiSpacing.SM);
         setBorder(BorderFactory.createEmptyBorder(0, padding, 0, padding));
         setIconTextGap(padding);
-        setIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON, UiColors.PRIMARY_DARK));
-        setSelectedIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON_ACTIVE, UiColors.ON_PRIMARY));
+        setIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON, UiColors.TEXT_SECONDARY));
+        setSelectedIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON_ACTIVE, UiColors.PRIMARY));
         int height = UIScale.scale(UiSpacing.NAVIGATION_ITEM_HEIGHT);
         setPreferredSize(new Dimension(super.getPreferredSize().width, height));
         setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
@@ -50,7 +50,7 @@ public final class SidebarNavButton extends JToggleButton {
     }
 
     private void updateModel() {
-        setForeground(isSelected() ? UiColors.ON_PRIMARY : UiColors.SIDEBAR_TEXT);
+        setForeground(isSelected() ? UiColors.PRIMARY : UiColors.SIDEBAR_TEXT);
         setFont(isSelected() ? UiTypography.BUTTON_SMALL : UiTypography.SMALL);
         float requested = getModel().isRollover() ? 1 : 0;
         if (requested == target) return;
