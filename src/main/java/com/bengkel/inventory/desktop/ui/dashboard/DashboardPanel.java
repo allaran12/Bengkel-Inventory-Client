@@ -2,6 +2,7 @@ package com.bengkel.inventory.desktop.ui.dashboard;
 
 import com.bengkel.inventory.desktop.api.DashboardApi;
 import com.bengkel.inventory.desktop.config.UiColors;
+import com.bengkel.inventory.desktop.config.UiMetrics;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.DashboardSummaryDto;
@@ -11,19 +12,21 @@ import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
 import com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
-import com.bengkel.inventory.desktop.ui.component.IconBadge;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.StatCard;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.bengkel.inventory.desktop.ui.component.SegmentedControl;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.MoneyFormatter;
 import com.bengkel.inventory.desktop.util.SwingTask;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.formdev.flatlaf.util.UIScale;
 import com.github.lgooddatepicker.components.DatePicker;
 import com.github.lgooddatepicker.components.DatePickerSettings;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -37,7 +40,6 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -46,22 +48,49 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+
+import javax.swing.AbstractAction;
+import javax.swing.Icon;
+import javax.swing.KeyStroke;
+import javax.swing.Timer;
+import javax.swing.table.TableColumn;
 
 public final class DashboardPanel extends BasePagePanel {
 
     private static final int PREVIEW_ROWS = 5;
+    private static final String ICONS = "com/bengkel/inventory/desktop/icons/";
+    private static final int[] RECENT_MIN_WIDTHS = {78, 115, 104, 68};
+    private static final int[] RECENT_WIDTHS = {96, 170, 130, 110};
+    private static final int[] STOCK_MIN_WIDTHS = {58, 92, 52, 35, 98, UiMetrics.DASHBOARD_ACTION_WIDTH};
+    private static final int[] STOCK_WIDTHS = {82, 160, 70, 43, 106, UiMetrics.DASHBOARD_ACTION_WIDTH};
 
     private final DashboardApi dashboardApi;
     private final Consumer<String> navigate;
     private final Consumer<LowStockItemDto> recordPurchase;
     private final Consumer<Boolean> onConnectivity;
-    private final JPanel content = new JPanel(new BorderLayout(UiSpacing.MD, UiSpacing.MD));
+    private final JPanel content = new JPanel(new BorderLayout(UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.MD)));
     private JScrollPane dashboardScroller;
     private final JLabel rangeLabel = new JLabel();
-    private final JButton refreshButton = new JButton();
-    private final JPanel cardsPanel = new JPanel(new GridLayout(2, 3, UiSpacing.MD, UiSpacing.MD));
+    private final RefreshIcon refreshIcon = new RefreshIcon();
+    private final JButton refreshButton = new PillButton.IconButton("Muat ulang", refreshIcon);
+    private final Timer refreshMotion = new Timer(UiMetrics.ANIMATION_TICK, event -> {
+        refreshIcon.frame = (refreshIcon.frame + 1) % RefreshIcon.FRAMES;
+        refreshButton.repaint();
+    });
+    private final JPanel cardsPanel = new JPanel(new GridLayout(2, 3, UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.MD)));
     private final JPanel tablesPanel = new JPanel(new GridBagLayout());
+    private StatCard productCard;
+    private StatCard lowCard;
+    private StatCard emptyCard;
+    private StatCard purchaseCard;
+    private StatCard saleCard;
+    private StatCard profitCard;
     private DashboardSummaryDto summary;
     private LocalDate startDate;
     private LocalDate endDate;
@@ -94,8 +123,6 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private void initUi() {
-        JPanel filter = new JPanel(new BorderLayout(UiSpacing.MD, 0));
-        filter.setOpaque(false);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         controls.setOpaque(false);
         periodControl.addOption("Hari ini", false, () -> choosePeriod(Period.TODAY));
@@ -105,35 +132,31 @@ public final class DashboardPanel extends BasePagePanel {
         controls.add(periodControl);
         rangeLabel.setFont(UiTypography.SMALL);
         rangeLabel.setForeground(UiColors.TEXT_SECONDARY);
-        controls.add(Box.createHorizontalStrut(UiSpacing.MD));
+        controls.add(Box.createHorizontalStrut(UIScale.scale(UiSpacing.MD)));
         controls.add(rangeLabel);
-        filter.add(controls, BorderLayout.WEST);
-
-        refreshButton.setFont(UiTypography.BODY);
-        refreshButton.setForeground(UiColors.PRIMARY);
-        refreshButton.setIcon(new com.formdev.flatlaf.extras.FlatSVGIcon(
-                "com/bengkel/inventory/desktop/icons/refresh.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
-                .setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(ignored -> UiColors.PRIMARY)));
-        refreshButton.setBorder(BorderFactory.createEmptyBorder(UiSpacing.XS, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
-        refreshButton.setContentAreaFilled(false);
-        refreshButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        refreshButton.setToolTipText("Muat ulang");
+        controls.add(Box.createHorizontalStrut(UIScale.scale(UiSpacing.MD)));
+        refreshButton.setDisabledIcon(refreshIcon);
         refreshButton.getAccessibleContext().setAccessibleName("Muat ulang dashboard");
         refreshButton.addActionListener(event -> loadData());
-        filter.add(refreshButton, BorderLayout.EAST);
-        setFilter(filter);
+        controls.add(refreshButton);
+        setFilter(controls);
+
+        productCard = addCard("Jenis Barang", "products.svg", UiColors.STAT_PRODUCTS, "Data Barang");
+        lowCard = addCard("Stok Rendah", "adjustment.svg", UiColors.STAT_LOW, "Data Barang");
+        emptyCard = addCard("Stok Habis", "stock.svg", UiColors.STAT_EMPTY, "Data Barang");
+        purchaseCard = addCard("Total Pembelian", "purchase.svg", UiColors.STAT_PURCHASE, "Pembelian");
+        saleCard = addCard("Total Penjualan", "sale.svg", UiColors.STAT_SALE, "Penjualan");
+        profitCard = addCard("Estimasi Keuntungan", "report.svg", UiColors.STAT_PROFIT, "Laporan");
+        profitCard.setToolTipText("Penjualan dikurangi harga modal saat transaksi");
 
         content.setOpaque(false);
         cardsPanel.setOpaque(false);
         tablesPanel.setOpaque(false);
         content.add(cardsPanel, BorderLayout.NORTH);
         content.add(tablesPanel, BorderLayout.CENTER);
-        dashboardScroller = new JScrollPane(content);
-        dashboardScroller.setBorder(null);
-        dashboardScroller.setOpaque(false);
-        dashboardScroller.getViewport().setOpaque(false);
-        dashboardScroller.getVerticalScrollBar().setUnitIncrement(UiSpacing.MD);
-        dashboardScroller.getVerticalScrollBar().setPreferredSize(new Dimension(UiSpacing.SIDEBAR_SCROLLBAR_WIDTH, 0));
+        dashboardScroller = TableStyle.scrollPane(new JScrollPane(content));
+        dashboardScroller.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        dashboardScroller.getVerticalScrollBar().setUnitIncrement(UIScale.scale(UiSpacing.MD));
         setContent(dashboardScroller);
         updateRangeLabel();
     }
@@ -190,6 +213,7 @@ public final class DashboardPanel extends BasePagePanel {
 
     private static RoundedPanel datePickerBox(String label, DatePicker picker) {
         RoundedPanel box = new RoundedPanel();
+        box.setShadow(false);
         box.setLayout(new BorderLayout(UiSpacing.SM, UiSpacing.SM));
         box.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.MD, UiSpacing.MD, UiSpacing.MD));
         JLabel title = new JLabel(label);
@@ -202,7 +226,7 @@ public final class DashboardPanel extends BasePagePanel {
 
     private static void styleDatePicker(DatePicker picker) {
         picker.getComponentDateTextField().setFont(UiTypography.BODY);
-        picker.getComponentDateTextField().setPreferredSize(new Dimension(160, UiSpacing.INPUT_HEIGHT));
+        picker.getComponentDateTextField().setPreferredSize(new Dimension(UIScale.scale(160), UIScale.scale(UiSpacing.INPUT_HEIGHT)));
     }
 
     private void updateRangeLabel() {
@@ -211,6 +235,8 @@ public final class DashboardPanel extends BasePagePanel {
 
     private void loadData() {
         refreshButton.setEnabled(false);
+        refreshMotion.start();
+        for (Component card : cardsPanel.getComponents()) ((StatCard) card).setLoading(true);
         new SwingTask<>(
                 () -> dashboardApi.getSummary(Optional.of(startDate), Optional.of(endDate)),
                 result -> { onConnectivity.accept(true); summary = result; setContent(dashboardScroller); render(); },
@@ -219,60 +245,33 @@ public final class DashboardPanel extends BasePagePanel {
                     setContent(new com.bengkel.inventory.desktop.ui.component.ErrorStatePanel(
                             "Gagal memuat dashboard: " + error.getMessage(), this::loadData));
                 },
-                () -> refreshButton.setEnabled(true)
+                () -> {
+                    refreshMotion.stop();
+                    refreshIcon.frame = 0;
+                    refreshButton.setEnabled(true);
+                    refreshButton.repaint();
+                }
         ).execute();
     }
 
     private void render() {
         if (summary == null) return;
-        cardsPanel.removeAll();
-        cardsPanel.add(statCard("Jenis Barang", String.valueOf(summary.totalJenisBarang()), "Barang aktif", "products.svg", UiColors.PRIMARY_SOFT, UiColors.PRIMARY, "Data Barang"));
-        cardsPanel.add(statCard("Stok Rendah", String.valueOf(summary.jumlahStokRendah()), summary.jumlahStokRendah() == 0 ? "Semua aman" : "Perlu diperiksa", "adjustment.svg", UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK, "Data Barang"));
-        cardsPanel.add(statCard("Stok Habis", String.valueOf(summary.jumlahStokHabis()), summary.jumlahStokHabis() == 0 ? "Semua aman" : "Segera isi ulang", "stock.svg", UiColors.DANGER_BG, UiColors.DANGER, "Data Barang"));
-        cardsPanel.add(statCard("Total Pembelian", MoneyFormatter.format(summary.nilaiPembelian()), "Pada periode ini", "purchase.svg", UiColors.PRIMARY_SOFT, UiColors.PRIMARY, "Pembelian"));
-        cardsPanel.add(statCard("Total Penjualan", MoneyFormatter.format(summary.nilaiPenjualan()), "Pada periode ini", "sale.svg", UiColors.PRIMARY_SOFT, UiColors.PRIMARY, "Penjualan"));
-        cardsPanel.add(statCard("Estimasi Keuntungan", MoneyFormatter.format(summary.keuntungan()), "Berdasarkan transaksi", "report.svg", UiColors.SUCCESS_BG, UiColors.SUCCESS, "Laporan"));
+        productCard.showValue(String.valueOf(summary.totalJenisBarang()), "Barang aktif", UiColors.TEXT_PRIMARY);
+        int low = summary.jumlahStokRendah();
+        lowCard.showValue(String.valueOf(low), low == 0 ? "Semua aman" : "Perlu diperiksa",
+                low == 0 ? UiColors.TEXT_QUIET : UiColors.LOW_STOCK);
+        int empty = summary.jumlahStokHabis();
+        emptyCard.showValue(String.valueOf(empty), empty == 0 ? "Semua aman" : "Segera isi ulang",
+                empty == 0 ? UiColors.TEXT_QUIET : UiColors.DANGER);
+        purchaseCard.showValue(MoneyFormatter.format(summary.nilaiPembelian()), "Pada periode ini", UiColors.TEXT_PRIMARY);
+        saleCard.showValue(MoneyFormatter.format(summary.nilaiPenjualan()), "Pada periode ini", UiColors.TEXT_PRIMARY);
+        profitCard.showValue(MoneyFormatter.format(summary.keuntungan()), "Berdasarkan transaksi", UiColors.SUCCESS);
         renderTables();
-        cardsPanel.revalidate(); cardsPanel.repaint();
     }
 
-    private JPanel statCard(String title, String value, String caption, String icon, Color badgeBackground,
-            Color accent, String targetPage) {
-        RoundedPanel card = new RoundedPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(BorderFactory.createEmptyBorder(UiSpacing.DASHBOARD_CARD_PADDING, UiSpacing.DASHBOARD_CARD_PADDING,
-                UiSpacing.DASHBOARD_CARD_PADDING, UiSpacing.DASHBOARD_CARD_PADDING));
-        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        IconBadge badge = new IconBadge("com/bengkel/inventory/desktop/icons/" + icon,
-                UiSpacing.DASHBOARD_ICON_SIZE, UiSpacing.DASHBOARD_ICON_BADGE_SIZE, UiSpacing.BUTTON_RADIUS,
-                badgeBackground, accent);
-        badge.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel label = new JLabel(title);
-        label.setFont(UiTypography.SMALL); label.setForeground(UiColors.TEXT_SECONDARY);
-        JPanel heading = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        heading.setOpaque(false);
-        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
-        heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiSpacing.DASHBOARD_ICON_BADGE_SIZE));
-        heading.add(badge);
-        heading.add(Box.createHorizontalStrut(UiSpacing.SM));
-        heading.add(label);
-        JLabel amount = new JLabel(value);
-        amount.setFont(UiTypography.STAT); amount.setForeground((title.equals("Stok Rendah") && summary.jumlahStokRendah() > 0)
-                || (title.equals("Stok Habis") && summary.jumlahStokHabis() > 0) ? accent : UiColors.TEXT_PRIMARY);
-        if ((title.equals("Stok Rendah") && summary.jumlahStokRendah() == 0)
-                || (title.equals("Stok Habis") && summary.jumlahStokHabis() == 0)) amount.setForeground(UiColors.TEXT_DISABLED);
-        amount.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel detail = new JLabel(caption);
-        detail.setFont(UiTypography.SMALL); detail.setForeground(UiColors.TEXT_SECONDARY);
-        detail.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(heading); card.add(Box.createVerticalStrut(UiSpacing.XS)); card.add(amount); card.add(detail);
-        card.setPreferredSize(new Dimension(0, UiSpacing.DASHBOARD_CARD_HEIGHT));
-        card.setToolTipText(title.equals("Estimasi Keuntungan") ? "Penjualan dikurangi harga modal saat transaksi" : title);
-        card.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent event) { navigate.accept(targetPage); }
-            @Override public void mouseEntered(java.awt.event.MouseEvent event) { card.setSurface(UiColors.SURFACE_HOVER); }
-            @Override public void mouseExited(java.awt.event.MouseEvent event) { card.setSurface(UiColors.BG_SURFACE); }
-        });
+    private StatCard addCard(String title, String icon, Color color, String target) {
+        StatCard card = new StatCard(title, ICONS + icon, color, () -> navigate.accept(target));
+        cardsPanel.add(card);
         return card;
     }
 
@@ -286,77 +285,148 @@ public final class DashboardPanel extends BasePagePanel {
         JPanel recentPanel = tablePanel("Transaksi Terbaru", "Laporan", recent.isEmpty()
                 ? new EmptyStatePanel("Belum ada transaksi", "Transaksi terbaru akan tampil di sini.", null, null)
                 : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true));
+        int gap = UIScale.scale(UiSpacing.SM);
         GridBagConstraints left = new GridBagConstraints();
-        left.gridx = 0; left.gridy = 0; left.weightx = 0.6; left.fill = GridBagConstraints.BOTH;
-        left.anchor = GridBagConstraints.NORTH; left.insets = new Insets(0, 0, 0, UiSpacing.SM);
+        left.gridx = 0;
+        left.weightx = .6;
+        left.fill = GridBagConstraints.BOTH;
+        left.insets = new Insets(0, 0, 0, gap);
         tablesPanel.add(lowPanel, left);
         GridBagConstraints right = new GridBagConstraints();
-        right.gridx = 1; right.gridy = 0; right.weightx = 0.4; right.fill = GridBagConstraints.BOTH;
-        right.anchor = GridBagConstraints.NORTH; right.insets = new Insets(0, UiSpacing.SM, 0, 0);
+        right.gridx = 1;
+        right.weightx = .4;
+        right.fill = GridBagConstraints.BOTH;
+        right.insets = new Insets(0, gap, 0, 0);
         tablesPanel.add(recentPanel, right);
         GridBagConstraints filler = new GridBagConstraints();
-        filler.gridx = 0; filler.gridy = 1; filler.weighty = 1; filler.gridwidth = 2;
+        filler.gridx = 0;
+        filler.gridy = 1;
+        filler.weighty = 1;
+        filler.gridwidth = 2;
         tablesPanel.add(Box.createVerticalGlue(), filler);
-        tablesPanel.revalidate(); tablesPanel.repaint();
+        tablesPanel.revalidate();
+        tablesPanel.repaint();
     }
 
     private JPanel tablePanel(String title, String target, Component body) {
         RoundedPanel panel = new RoundedPanel();
-        panel.setOutline(UiColors.BG_SURFACE);
-        panel.setShadow(false);
-        panel.setLayout(new BorderLayout(UiSpacing.SM, UiSpacing.SM));
-        panel.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.MD, UiSpacing.MD, UiSpacing.MD));
-        JPanel heading = new JPanel(new BorderLayout()); heading.setOpaque(false);
-        JLabel label = new JLabel(title); label.setFont(UiTypography.SECTION_TITLE); label.setForeground(UiColors.TEXT_PRIMARY);
-        JButton link = new JButton("Lihat semua"); link.setFont(UiTypography.SMALL); link.setForeground(UiColors.PRIMARY);
-        link.setBorder(BorderFactory.createEmptyBorder()); link.setContentAreaFilled(false); link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        panel.setOutline(null);
+        panel.setLayout(new BorderLayout(0, UIScale.scale(UiSpacing.SM)));
+        int top = UIScale.scale(UiMetrics.PANEL_PADDING);
+        int bottom = UIScale.scale(UiMetrics.PANEL_PADDING + UiMetrics.SHADOW_DEPTH);
+        int side = UIScale.scale(UiSpacing.SM);
+        panel.setBorder(BorderFactory.createEmptyBorder(top, side, bottom, side));
+
+        JPanel heading = new JPanel(new BorderLayout());
+        heading.setOpaque(false);
+        heading.setBorder(BorderFactory.createEmptyBorder(0, side, 0, side));
+        JLabel label = new JLabel(title);
+        label.setFont(UiTypography.SECTION_TITLE);
+        label.setForeground(UiColors.TEXT_PRIMARY);
+        JButton link = new PillButton("Lihat semua");
+        link.setPreferredSize(new Dimension(link.getPreferredSize().width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
         link.addActionListener(event -> navigate.accept(target));
-        heading.add(label, BorderLayout.WEST); heading.add(link, BorderLayout.EAST);
+        heading.add(label, BorderLayout.WEST);
+        heading.add(link, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
         if (body instanceof EmptyStatePanel) {
-            body.setPreferredSize(new Dimension(0, UiSpacing.DASHBOARD_EMPTY_PANEL_HEIGHT));
+            body.setPreferredSize(new Dimension(0, UIScale.scale(UiSpacing.DASHBOARD_EMPTY_PANEL_HEIGHT)));
         }
         panel.add(body, BorderLayout.CENTER);
+        // Lebar awal kedua panel dibuat sama agar GridBag membagi ruang dengan rasio 60:40.
+        panel.setPreferredSize(new Dimension(0, top + bottom + heading.getPreferredSize().height
+                + UIScale.scale(UiSpacing.SM) + body.getPreferredSize().height));
+        panel.setMinimumSize(panel.getPreferredSize());
         return panel;
     }
 
-    private JPanel table(AbstractTableModel model, boolean recent) {
-        JTable table = new JTable(model);
-        TableStyle.apply(table);
-        for (int column = 0; column < table.getColumnCount(); column++) {
-            DefaultTableCellRenderer heading = new DefaultTableCellRenderer();
-            heading.setHorizontalAlignment((column == (recent ? 3 : 2) || (!recent && column == 3))
-                    ? SwingConstants.RIGHT : SwingConstants.LEFT);
-            heading.setForeground(UiColors.TEXT_SECONDARY);
-            heading.setBackground(UiColors.BG_SURFACE);
-            heading.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.CARD_BORDER));
-            table.getColumnModel().getColumn(column).setHeaderRenderer(heading);
-            if (column == (recent ? 3 : 2) || (!recent && column == 3)) {
-                DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
-                renderer.setHorizontalAlignment(SwingConstants.RIGHT);
-                renderer.setBorder(BorderFactory.createEmptyBorder(0, UiSpacing.TABLE_CELL_PADDING, 0, UiSpacing.TABLE_CELL_PADDING));
-                table.getColumnModel().getColumn(column).setCellRenderer(renderer);
+    private JScrollPane table(AbstractTableModel model, boolean recent) {
+        JTable table = new JTable(model) {
+            @Override public boolean getScrollableTracksViewportWidth() {
+                return getParent() != null && getParent().getWidth() >= getColumnModel().getTotalColumnWidth();
             }
+        };
+        TableStyle.apply(table);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.getTableHeader().setResizingAllowed(false);
+        int[] minimum = recent ? RECENT_MIN_WIDTHS : STOCK_MIN_WIDTHS;
+        int[] preferred = recent ? RECENT_WIDTHS : STOCK_WIDTHS;
+        for (int column = 0; column < minimum.length; column++) {
+            table.getColumnModel().getColumn(column).setMinWidth(UIScale.scale(minimum[column]));
         }
-        if (recent) table.getColumnModel().getColumn(0).setCellRenderer(new BadgeCellRenderer());
-        else {
+        if (recent) {
+            TableStyle.align(table, 0, SwingConstants.CENTER);
+            TableStyle.align(table, 3, SwingConstants.RIGHT);
+            table.getColumnModel().getColumn(0).setCellRenderer(new BadgeCellRenderer());
+        } else {
+            TableStyle.align(table, 2, SwingConstants.RIGHT);
+            TableStyle.align(table, 3, SwingConstants.RIGHT);
+            TableStyle.align(table, 4, SwingConstants.CENTER);
             table.getColumnModel().getColumn(4).setCellRenderer(new BadgeCellRenderer());
             table.getColumnModel().getColumn(5).setCellRenderer(new PurchaseButtonRenderer());
-            table.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override public void mouseClicked(java.awt.event.MouseEvent event) {
-                    int row = table.rowAtPoint(event.getPoint());
-                    int column = table.columnAtPoint(event.getPoint());
-                    if (row >= 0 && column == 5) recordPurchase.accept(((LowStockTableModel) model).items.get(row));
-                }
-            });
+            addPurchaseAction(table, (LowStockTableModel) model);
         }
-        JPanel preview = new JPanel(new BorderLayout());
-        preview.setOpaque(false);
-        preview.add(table.getTableHeader(), BorderLayout.NORTH);
-        preview.add(table, BorderLayout.CENTER);
-        preview.setPreferredSize(new Dimension(0,
-                table.getTableHeader().getPreferredSize().height + table.getRowHeight() * model.getRowCount()));
+        JScrollPane preview = TableStyle.scrollPane(new JScrollPane(table));
+        preview.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        int height = UIScale.scale(UiMetrics.TABLE_HEADER_HEIGHT) + table.getRowHeight() * model.getRowCount();
+        preview.setPreferredSize(new Dimension(0, height + UIScale.scale(UiMetrics.SCROLLBAR_WIDTH)));
+        preview.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                resizeColumns(table, minimum, preferred, preview.getViewport().getWidth());
+            }
+        });
         return preview;
+    }
+
+    private static void resizeColumns(JTable table, int[] minimum, int[] preferred, int viewportWidth) {
+        int minimumWidth = 0;
+        int preferredWidth = 0;
+        for (int i = 0; i < minimum.length; i++) {
+            minimumWidth += UIScale.scale(minimum[i]);
+            preferredWidth += UIScale.scale(preferred[i]);
+        }
+        int surplus = Math.max(0, viewportWidth - minimumWidth);
+        int flexibleWidth = preferredWidth - minimumWidth;
+        int assigned = 0;
+        for (int i = 0; i < minimum.length; i++) {
+            int min = UIScale.scale(minimum[i]);
+            int growth = UIScale.scale(preferred[i]) - min;
+            int width = min + Math.min(surplus, flexibleWidth) * growth / flexibleWidth;
+            TableColumn column = table.getColumnModel().getColumn(i);
+            column.setPreferredWidth(width);
+            column.setWidth(width);
+            assigned += width;
+        }
+        TableColumn text = table.getColumnModel().getColumn(1);
+        int remainder = Math.max(0, viewportWidth - assigned);
+        text.setPreferredWidth(text.getWidth() + remainder);
+        text.setWidth(text.getPreferredWidth());
+        table.revalidate();
+    }
+
+    private void addPurchaseAction(JTable table, LowStockTableModel model) {
+        table.setCellSelectionEnabled(true);
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent event) {
+                int row = table.rowAtPoint(event.getPoint());
+                if (javax.swing.SwingUtilities.isLeftMouseButton(event) && row >= 0
+                        && table.columnAtPoint(event.getPoint()) == 5) recordPurchase.accept(model.items.get(row));
+            }
+        });
+        table.getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "recordPurchase");
+        table.getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "recordPurchase");
+        table.getActionMap().put("recordPurchase", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) {
+                if (table.getSelectedColumn() == 5 && table.getSelectedRow() >= 0) {
+                    recordPurchase.accept(model.items.get(table.getSelectedRow()));
+                }
+            }
+        });
+    }
+
+    @Override public void removeNotify() {
+        refreshMotion.stop();
+        super.removeNotify();
     }
 
     @Override protected boolean isAffected(AppEventBus.DataChanged event) {
@@ -382,24 +452,48 @@ public final class DashboardPanel extends BasePagePanel {
                 case 2 -> item.satuan() == null || item.satuan().isBlank()
                         ? Integer.toString(item.stok()) : item.stok() + " " + item.satuan();
                 case 3 -> item.stokMinimum();
-                case 4 -> item.stok() == 0 ? "Habis" : "Rendah";
+                case 4 -> item.stok() == 0 ? "Habis" : "Stok Rendah";
                 default -> "Catat Pembelian";
             };
         }
     }
 
-    private static final class PurchaseButtonRenderer extends javax.swing.JButton
-            implements javax.swing.table.TableCellRenderer {
+    private static final class PurchaseButtonRenderer extends JPanel implements javax.swing.table.TableCellRenderer {
+        private final PillButton button = new PillButton("Catat Pembelian");
+
         private PurchaseButtonRenderer() {
-            super("Catat Pembelian");
-            setFont(UiTypography.SIDEBAR_CAPTION);
-            setForeground(UiColors.PRIMARY);
-            setBackground(UiColors.PRIMARY_SOFT);
-            setFocusPainted(false);
-            setBorder(BorderFactory.createEmptyBorder(UiSpacing.XS, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
+            super(new GridBagLayout());
+            PillButton.style(button, "outline");
+            Dimension preferred = button.getPreferredSize();
+            button.setPreferredSize(new Dimension(preferred.width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
+            add(button);
         }
+
         @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
-                boolean focused, int row, int column) { return this; }
+                boolean focused, int row, int column) {
+            setBackground(TableStyle.rowBackground(table, row, selected));
+            setBorder(focused ? BorderFactory.createLineBorder(UiColors.PRIMARY) : null);
+            button.getModel().setRollover(focused || getBackground().equals(UiColors.SURFACE_HOVER));
+            return this;
+        }
+    }
+
+    private static final class RefreshIcon implements Icon {
+        private static final int FRAMES = 12;
+        private final FlatSVGIcon svg = new FlatSVGIcon(ICONS + "refresh.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.PRIMARY));
+        private int frame;
+
+        @Override public int getIconWidth() { return svg.getIconWidth(); }
+        @Override public int getIconHeight() { return svg.getIconHeight(); }
+
+        @Override public void paintIcon(Component owner, Graphics graphics, int x, int y) {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            copy.rotate(frame * 2 * Math.PI / FRAMES, x + getIconWidth() / 2.0, y + getIconHeight() / 2.0);
+            svg.paintIcon(owner, copy, x, y);
+            copy.dispose();
+        }
     }
 
     private static final class RecentTransactionTableModel extends AbstractTableModel {
