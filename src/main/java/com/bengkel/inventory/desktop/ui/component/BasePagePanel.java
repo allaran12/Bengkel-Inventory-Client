@@ -2,28 +2,28 @@ package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
-import com.bengkel.inventory.desktop.config.UiTypography;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.event.AppEventBus;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.LayoutManager;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 
 public class BasePagePanel extends JPanel {
 
-    private final JPanel filterArea = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0));
+    private final JPanel filterArea = new JPanel(new BorderLayout());
     private final JPanel contentArea = new JPanel(new BorderLayout());
     private final JPanel footerArea = new JPanel(new BorderLayout());
     private final JPanel header;
     private boolean dataStale = true;
 
     public BasePagePanel(String title, String subtitle) {
-        super(new BorderLayout(0, UiSpacing.LG));
+        super(new BorderLayout(0, UIScale.scale(UiSpacing.MD)));
+        setOpaque(false);
         setBackground(UiColors.BG_APP);
-        setBorder(BorderFactory.createEmptyBorder(UiSpacing.LG, UiSpacing.LG, UiSpacing.LG, UiSpacing.LG));
+        int padding = UIScale.scale(UiSpacing.LG);
+        setBorder(BorderFactory.createEmptyBorder(UIScale.scale(UiSpacing.SM), padding, padding, padding));
 
         header = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
         header.setOpaque(false);
@@ -31,13 +31,11 @@ public class BasePagePanel extends JPanel {
         filterArea.setOpaque(false);
         contentArea.setOpaque(false);
         footerArea.setOpaque(false);
-        JPanel body = new JPanel(new BorderLayout(0, UiSpacing.MD));
+        JPanel body = new JPanel(new BorderLayout(0, UIScale.scale(UiSpacing.MD)));
         body.setOpaque(false);
         body.add(filterArea, BorderLayout.NORTH);
         body.add(contentArea, BorderLayout.CENTER);
-        if (!title.isBlank() || !subtitle.isBlank()) {
-            header.setVisible(false);
-        }
+        header.setVisible(false);
         add(header, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
         add(footerArea, BorderLayout.SOUTH);

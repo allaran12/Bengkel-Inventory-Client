@@ -1,0 +1,140 @@
+package com.bengkel.inventory.desktop.ui.component;
+
+import com.bengkel.inventory.desktop.config.UiColors;
+import com.bengkel.inventory.desktop.config.UiMetrics;
+import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.config.UiTypography;
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.KeyStroke;
+import javax.swing.Timer;
+
+public final class StatCard extends RoundedPanel {
+    private final Color base;
+    private final JLabel amount = new JLabel();
+    private final JLabel detail = new JLabel();
+    private final Timer transition = new Timer(UiMetrics.ANIMATION_TICK, event -> updateHover());
+    private float hover;
+    private float start;
+    private float target;
+    private long startedAt;
+
+    public StatCard(String title, String icon, Color background, Runnable open) {
+        super(background, UiMetrics.STAT_RADIUS);
+        base = background;
+        setOutline(null);
+        setLayout(new BorderLayout());
+        setFocusable(true);
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        getAccessibleContext().setAccessibleName(title);
+        int padding = UIScale.scale(UiSpacing.MD);
+        setBorder(BorderFactory.createEmptyBorder(padding - UIScale.scale(UiSpacing.XS), padding,
+                UIScale.scale(UiMetrics.SHADOW_DEPTH), padding));
+
+        JPanel stack = new JPanel();
+        stack.setOpaque(false);
+        stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
+        JPanel heading = new JPanel(new BorderLayout(UIScale.scale(UiSpacing.SM), 0));
+        heading.setOpaque(false);
+        heading.setAlignmentX(LEFT_ALIGNMENT);
+        heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(UiMetrics.ICON_BADGE_SIZE)));
+        heading.add(new IconBadge(icon, UiMetrics.STAT_ICON_SIZE, UiMetrics.ICON_BADGE_SIZE,
+                UiMetrics.ICON_BADGE_SIZE, UiColors.BG_SURFACE, UiColors.PRIMARY_DARK), BorderLayout.WEST);
+        JLabel label = new JLabel(title);
+        label.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        label.setForeground(UiColors.TEXT_PRIMARY);
+        heading.add(label, BorderLayout.CENTER);
+        stack.add(heading);
+        stack.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
+        amount.setAlignmentX(LEFT_ALIGNMENT);
+        amount.setFont(UiTypography.STAT);
+        stack.add(amount);
+        detail.setAlignmentX(LEFT_ALIGNMENT);
+        detail.setForeground(UiColors.TEXT_QUIET);
+        detail.setFont(UiTypography.SMALL);
+        stack.add(detail);
+        add(stack, BorderLayout.CENTER);
+        setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.STAT_HEIGHT)));
+
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "open");
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "open");
+        getActionMap().put("open", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { open.run(); }
+        });
+        addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent event) {
+                if (javax.swing.SwingUtilities.isLeftMouseButton(event)) open.run();
+            }
+            @Override public void mouseEntered(MouseEvent event) { animate(true); }
+            @Override public void mouseExited(MouseEvent event) { animate(false); }
+        });
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent event) { repaint(); }
+            @Override public void focusLost(FocusEvent event) { repaint(); }
+        });
+        showValue("…", "", UiColors.TEXT_PRIMARY);
+    }
+
+    public void showValue(String value, String caption, Color color) {
+        amount.setText(value);
+        amount.setForeground(color);
+        amount.setToolTipText(value);
+        detail.setText(caption);
+    }
+
+    public void setLoading(boolean loading) {
+        if (loading) amount.setText("…");
+    }
+
+    private void animate(boolean entered) {
+        start = hover;
+        target = entered ? 1 : 0;
+        startedAt = System.nanoTime();
+        setLifted(entered);
+        transition.restart();
+    }
+
+    private void updateHover() {
+        float progress = Math.min(1, (System.nanoTime() - startedAt) / (UiMetrics.HOVER_MILLIS * 1_000_000f));
+        hover = start + (target - start) * progress;
+        setSurface(UiColors.mix(base, UiColors.BG_SURFACE, hover * .04f));
+        if (progress >= 1) transition.stop();
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        if (!hasFocus()) return;
+        Graphics2D copy = (Graphics2D) graphics.create();
+        copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int inset = UIScale.scale(UiSpacing.SM);
+        int arc = UIScale.scale(UiMetrics.STAT_RADIUS);
+        copy.setColor(UiColors.PRIMARY);
+        copy.setStroke(new java.awt.BasicStroke(UIScale.scale(UiMetrics.FOCUS_WIDTH)));
+        copy.drawRoundRect(inset, inset / 2, getWidth() - 2 * inset,
+                getHeight() - UIScale.scale(UiMetrics.SHADOW_DEPTH) - inset, arc, arc);
+        copy.dispose();
+    }
+
+    @Override public void removeNotify() {
+        transition.stop();
+        super.removeNotify();
+    }
+}

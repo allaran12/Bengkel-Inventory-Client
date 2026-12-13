@@ -22,6 +22,9 @@ public final class UiColors {
     public static final Color SURFACE_HOVER = Color.decode("#F2FAF9");
     public static final Color PROFILE_HOVER = SURFACE_HOVER;
 
+    public static final Color DISABLED_BUTTON = Color.decode("#CFE0DD");
+    public static final Color TRANSPARENT = withAlpha(BG_SURFACE, 0);
+
     public static final Color SIDEBAR_BG = BG_SURFACE;
     public static final Color SIDEBAR_TEXT = TEXT_QUIET;
     public static final Color SIDEBAR_ACTIVE = PRIMARY_DARK;

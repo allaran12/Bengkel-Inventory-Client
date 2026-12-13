@@ -1,37 +1,43 @@
 package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
-import com.bengkel.inventory.desktop.config.UiSpacing;
+import java.awt.Color;
 import java.awt.Component;
-import java.awt.FlowLayout;
+import java.awt.GridBagLayout;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.table.TableCellRenderer;
 
-public final class BadgeCellRenderer extends JPanel implements TableCellRenderer {
+public class BadgeCellRenderer extends JPanel implements TableCellRenderer {
+    private final Badge badge = new Badge("", UiColors.INFO_BG, UiColors.INFO);
+
     public BadgeCellRenderer() {
-        super(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        setOpaque(false);
+        super(new GridBagLayout());
+        setOpaque(true);
+        add(badge);
     }
 
-    @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+    @Override
+    public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
             boolean focused, int row, int column) {
-        removeAll();
         String text = value == null ? "" : value.toString();
-        boolean danger = text.equalsIgnoreCase("Habis") || text.equalsIgnoreCase("Penjualan")
-                || text.equalsIgnoreCase("Nonaktif");
-        boolean warning = text.toLowerCase(java.util.Locale.ROOT).contains("rendah");
-        boolean success = text.equalsIgnoreCase("Pembelian") || text.equalsIgnoreCase("Aman");
-        java.awt.Color bg = danger ? UiColors.DANGER_BG : warning ? UiColors.LOW_STOCK_BG
-                : success ? UiColors.SUCCESS_BG : UiColors.INFO_BG;
-        java.awt.Color fg = danger ? UiColors.DANGER : warning ? UiColors.LOW_STOCK
-                : success ? UiColors.SUCCESS : UiColors.INFO;
-        add(new Badge(text, bg, fg));
-        setOpaque(true);
-        setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.CARD_BORDER),
-                javax.swing.BorderFactory.createEmptyBorder(0, UiSpacing.TABLE_CELL_PADDING, 0, 0)));
-        setBackground(selected ? UiColors.SURFACE_HOVER : UiColors.BG_SURFACE);
+        switch (text) {
+            case "Habis", "Penjualan" -> style(text, UiColors.DANGER_BG, UiColors.DANGER);
+            case "Stok Rendah" -> style(text, UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK);
+            case "Pembelian", "Aman", "Aktif" -> style(text, UiColors.SUCCESS_BG, UiColors.SUCCESS);
+            case "Nonaktif" -> style(text, UiColors.INACTIVE_BG, UiColors.INACTIVE);
+            default -> style(text, UiColors.INFO_BG, UiColors.INFO);
+        }
+        return apply(table, row, selected);
+    }
+
+    protected final void style(String text, Color fill, Color foreground) {
+        badge.setText(text);
+        badge.setColors(fill, foreground);
+    }
+
+    protected final Component apply(JTable table, int row, boolean selected) {
+        setBackground(TableStyle.rowBackground(table, row, selected));
         return this;
     }
 }

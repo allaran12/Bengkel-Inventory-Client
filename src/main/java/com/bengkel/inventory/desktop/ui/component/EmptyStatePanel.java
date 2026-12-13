@@ -2,6 +2,7 @@ package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import java.awt.FlowLayout;
 import javax.swing.BorderFactory;
@@ -17,7 +18,11 @@ public class EmptyStatePanel extends JPanel {
         JPanel content = new JPanel(new java.awt.GridBagLayout());
         content.setOpaque(false);
         java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
-        constraints.gridx = 0; constraints.gridy = 0; constraints.insets = new java.awt.Insets(0, 0, UiSpacing.EMPTY_STATE_GAP, 0);
+        constraints.gridx = 0; constraints.gridy = 0; constraints.insets = new java.awt.Insets(0, 0, UIScale.scale(UiSpacing.SM), 0);
+        content.add(new IconBadge("com/bengkel/inventory/desktop/icons/products.svg",
+                UiSpacing.ICON_SIZE, UiSpacing.EMPTY_ICON_SIZE, UiSpacing.EMPTY_ICON_SIZE,
+                UiColors.PRIMARY_SOFT, UiColors.PRIMARY), constraints);
+        constraints.gridy++;
         JLabel heading = new JLabel(title, JLabel.CENTER);
         heading.setFont(UiTypography.SECTION_TITLE);
         heading.setForeground(UiColors.TEXT_PRIMARY);
@@ -25,10 +30,11 @@ public class EmptyStatePanel extends JPanel {
         detail.setFont(UiTypography.BODY);
         detail.setForeground(UiColors.TEXT_SECONDARY);
         content.add(heading, constraints);
-        constraints.gridy++; constraints.insets = new java.awt.Insets(0, 0, UiSpacing.EMPTY_STATE_GAP, 0);
+        constraints.gridy++; constraints.insets = new java.awt.Insets(0, 0, UIScale.scale(UiSpacing.SM), 0);
         content.add(detail, constraints);
         if (actionLabel != null && !actionLabel.isBlank()) {
             JButton button = new JButton(actionLabel);
+            PillButton.style(button, "primary");
             button.addActionListener(event -> {
                 if (action != null) {
                     action.run();

@@ -1,6 +1,6 @@
 package com.bengkel.inventory.desktop.ui.component;
 
-import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.formdev.flatlaf.util.UIScale;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -20,11 +20,11 @@ public class IconBadge extends JPanel {
         this.icon = new FlatSVGIcon(resource, iconSize, iconSize)
                 .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> foreground));
         this.background = background;
-        this.size = size;
-        this.radius = radius;
+        this.size = UIScale.scale(size);
+        this.radius = UIScale.scale(radius);
         setOpaque(false);
-        setPreferredSize(new Dimension(size, size));
-        setMinimumSize(new Dimension(size, size));
+        setPreferredSize(new Dimension(this.size, this.size));
+        setMinimumSize(new Dimension(this.size, this.size));
     }
 
     @Override protected void paintComponent(Graphics graphics) {
