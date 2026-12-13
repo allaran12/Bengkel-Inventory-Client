@@ -47,8 +47,7 @@ public final class ServerSettingsPanel extends JPanel {
         add(fields, BorderLayout.CENTER);
 
         save.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
-        save.setForeground(UiColors.ON_PRIMARY);
-        save.setBackground(UiColors.PRIMARY);
+        PillButton.style(save, "primary");
         save.putClientProperty("JButton.buttonType", "roundRect");
         save.addActionListener(event -> save(onSaved));
         JPanel actions = new JPanel(new BorderLayout());

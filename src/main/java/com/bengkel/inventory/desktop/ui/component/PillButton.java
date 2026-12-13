@@ -55,6 +55,14 @@ public class PillButton extends JButton {
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
+    public static void small(AbstractButton button, String kind) {
+        style(button, kind);
+        button.setFont(UiTypography.BUTTON_SMALL);
+        button.setMargin(new java.awt.Insets(0, UiSpacing.XS, 0, UiSpacing.XS));
+        Dimension preferred = button.getPreferredSize();
+        button.setPreferredSize(new Dimension(preferred.width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
+    }
+
     public static final class IconButton extends PillButton {
         public IconButton(String label, javax.swing.Icon icon) {
             super("");

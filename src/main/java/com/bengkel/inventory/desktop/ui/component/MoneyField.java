@@ -1,22 +1,35 @@
 package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiTypography;
+import com.bengkel.inventory.desktop.config.UiMetrics;
+import com.bengkel.inventory.desktop.config.UiColors;
+import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.Dimension;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.math.BigDecimal;
 import java.awt.BorderLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 
-public class MoneyField extends JPanel {
+public class MoneyField extends RoundedPanel {
 
     private final JTextField amount = new JTextField(14);
 
     public MoneyField() {
-        super(new BorderLayout(8, 0));
-        setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(com.bengkel.inventory.desktop.config.UiColors.BORDER),
-                BorderFactory.createEmptyBorder(0, 10, 0, 10)));
+        super(UiColors.BG_SURFACE, UiMetrics.FORM_RADIUS);
+        setShadow(false);
+        int padding = UIScale.scale(UiSpacing.SM);
+        setLayout(new BorderLayout(padding, 0));
+        setBorder(BorderFactory.createEmptyBorder(0, padding, 0, padding));
+        amount.setOpaque(false);
+        amount.addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent event) { setOutline(UiColors.PRIMARY); }
+            @Override public void focusLost(FocusEvent event) { setOutline(UiColors.BORDER); }
+        });
         JLabel currency = new JLabel("Rp");
         currency.setFont(UiTypography.BODY);
         amount.setBorder(BorderFactory.createEmptyBorder());
@@ -24,6 +37,11 @@ public class MoneyField extends JPanel {
         amount.setFont(UiTypography.BODY);
         add(currency, BorderLayout.WEST);
         add(amount, BorderLayout.CENTER);
+    }
+
+    @Override public Dimension getPreferredSize() {
+        Dimension size = super.getPreferredSize();
+        return new Dimension(size.width, Math.max(size.height, UIScale.scale(UiSpacing.INPUT_HEIGHT)));
     }
 
     public BigDecimal getValue() {

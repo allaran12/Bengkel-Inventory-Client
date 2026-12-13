@@ -12,6 +12,10 @@ import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.BackupDto;
 import com.bengkel.inventory.desktop.ui.component.ConfirmDialog;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.config.UiMetrics;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.ImageUtil;
 import com.bengkel.inventory.desktop.util.MessageDialog;
@@ -80,8 +84,10 @@ public final class ProfileDrawer extends JPanel {
         setFocusCycleRoot(true);
         setFocusTraversalPolicy(new LayoutFocusTraversalPolicy());
 
-        close.putClientProperty("JButton.buttonType", "borderless");
-        close.setFont(UiTypography.PAGE_TITLE);
+        close.setText("");
+        close.setIcon(new FlatSVGIcon(ICONS + "close.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.PRIMARY)));
+        PillButton.style(close, "secondary");
         close.setToolTipText("Tutup profil (Esc)");
         close.getAccessibleContext().setAccessibleName("Tutup profil");
         close.addActionListener(event -> onClose.run());
@@ -101,9 +107,7 @@ public final class ProfileDrawer extends JPanel {
         JPanel viewport = new DrawerViewport();
         viewport.add(body, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(viewport, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
+        TableStyle.scrollPane(scroll);
         scroll.getVerticalScrollBar().setUnitIncrement(UiSpacing.MD);
         enableFocusScroll(body);
         add(scroll, BorderLayout.CENTER);
@@ -160,7 +164,7 @@ public final class ProfileDrawer extends JPanel {
 
         addLeft(card, heading("Pulihkan Data"));
         card.add(Box.createVerticalStrut(UiSpacing.SM));
-        RoundedPanel warning = new RoundedPanel(UiColors.LOW_STOCK_BG, UiSpacing.BUTTON_RADIUS);
+        RoundedPanel warning = new RoundedPanel(UiColors.LOW_STOCK_BG, UiMetrics.FORM_RADIUS);
         warning.setOutline(UiColors.LOW_STOCK_BG);
         warning.setShadow(false);
         warning.setLayout(new BorderLayout());
@@ -305,9 +309,7 @@ public final class ProfileDrawer extends JPanel {
     private static JButton action(String title, Color background) {
         JButton button = new JButton(title);
         button.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
-        button.setForeground(UiColors.ON_PRIMARY);
-        button.setBackground(background);
-        button.putClientProperty("JButton.buttonType", "roundRect");
+        PillButton.style(button, UiColors.DANGER.equals(background) ? "danger" : "primary");
         return button;
     }
 
@@ -351,12 +353,10 @@ public final class ProfileDrawer extends JPanel {
         super.paintComponent(graphics);
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int shadow = UiSpacing.DRAWER_SHADOW_WIDTH;
-        int arc = UiSpacing.MD * 2;
+        int shadow = UIScale.scale(UiSpacing.DRAWER_SHADOW_WIDTH);
+        int arc = UIScale.scale(UiMetrics.DIALOG_RADIUS);
         g.setColor(UiColors.SHADOW);
-        for (int x = 0; x < shadow; x += 2) {
-            g.fillRoundRect(x, 0, getWidth() + arc, getHeight(), arc, arc);
-        }
+        g.fillRoundRect(shadow / 2, 0, getWidth() + arc, getHeight(), arc, arc);
         g.setColor(UiColors.BG_SURFACE);
         g.fillRoundRect(shadow, 0, getWidth() + arc, getHeight(), arc, arc);
         g.dispose();
