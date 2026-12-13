@@ -9,6 +9,7 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
+import javax.swing.JButton;
 
 public class BasePagePanel extends JPanel {
 
@@ -53,6 +54,7 @@ public class BasePagePanel extends JPanel {
             header.repaint();
             return;
         }
+        if (component instanceof JButton button) PillButton.style(button, "primary");
         header.setVisible(true);
         header.add(component, BorderLayout.EAST);
         header.revalidate();

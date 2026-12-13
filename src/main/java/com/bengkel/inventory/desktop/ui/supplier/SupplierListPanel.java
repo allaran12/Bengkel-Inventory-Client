@@ -6,6 +6,10 @@ import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.LoadingDelay;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.PageDto;
 import com.bengkel.inventory.desktop.dto.SupplierDto;
@@ -104,19 +108,19 @@ public class SupplierListPanel extends BasePagePanel {
         statusFilter.setToolTipText("Filter status supplier");
         statusFilter.getAccessibleContext().setAccessibleName("Filter status supplier");
         statusFilter.addActionListener(event -> load(0));
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0));
+        JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(searchField);
         filters.add(new JLabel("Tampilkan:"));
         filters.add(statusFilter);
         setFilter(filters);
 
-        table.setRowHeight(44);
-        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
+
+        TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
-        table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
@@ -131,11 +135,11 @@ public class SupplierListPanel extends BasePagePanel {
                 }
             }
         });
-        table.getColumnModel().getColumn(0).setPreferredWidth(230);
-        table.getColumnModel().getColumn(1).setPreferredWidth(150);
-        table.getColumnModel().getColumn(2).setPreferredWidth(340);
-        table.getColumnModel().getColumn(3).setPreferredWidth(100);
-        table.getColumnModel().getColumn(4).setPreferredWidth(190);
+        table.getColumnModel().getColumn(0).setPreferredWidth(UIScale.scale(230));
+        table.getColumnModel().getColumn(1).setPreferredWidth(UIScale.scale(150));
+        table.getColumnModel().getColumn(2).setPreferredWidth(UIScale.scale(340));
+        table.getColumnModel().getColumn(3).setPreferredWidth(UIScale.scale(100));
+        table.getColumnModel().getColumn(4).setPreferredWidth(UIScale.scale(190));
         table.getColumnModel().getColumn(2).setCellRenderer(new AddressRenderer());
         table.getColumnModel().getColumn(3).setCellRenderer(new com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer());
         table.getColumnModel().getColumn(4).setCellRenderer(new ActionRenderer());
@@ -144,7 +148,7 @@ public class SupplierListPanel extends BasePagePanel {
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat supplier…"), "loading");
-        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
+        states.add(TableStyle.surface(scroll), "table");
         setContent(states);
         ((CardLayout) states.getLayout()).show(states, "table");
         pagination.setOnPageChanged((nextPage, nextSize) -> {
@@ -286,6 +290,7 @@ public class SupplierListPanel extends BasePagePanel {
             error.setForeground(UiColors.DANGER); error.setFont(UiTypography.SMALL);
             form.add(error, c);
 
+            PillButton.style(save, "primary");
             JButton cancel = new JButton("Batal");
             cancel.addActionListener(event -> dispose());
             save.addActionListener(event -> submit());
@@ -368,8 +373,8 @@ public class SupplierListPanel extends BasePagePanel {
 
     private final class ActionRenderer extends JPanel implements TableCellRenderer {
         private final JButton edit = new JButton("Ubah");
-        private final JButton status = new JButton();
-        private ActionRenderer() { super(new FlowLayout(FlowLayout.LEFT, UiSpacing.XS, 0)); setOpaque(true); add(edit); add(status); }
+        private final JButton status = new JButton("Nonaktifkan");
+        private ActionRenderer() { super(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), UIScale.scale(UiSpacing.XS))); setOpaque(true); PillButton.small(edit, "outline"); PillButton.small(status, "secondary"); add(edit); add(status); }
         @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
                 boolean focus, int row, int column) {
             SupplierDto item = tableModel.rowAt(source.convertRowIndexToModel(row));
@@ -380,11 +385,13 @@ public class SupplierListPanel extends BasePagePanel {
     }
 
     private final class ActionEditor extends AbstractCellEditor implements TableCellEditor {
-        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.XS, 0));
+        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), UIScale.scale(UiSpacing.XS)));
         private final JButton edit = new JButton("Ubah");
-        private final JButton status = new JButton();
+        private final JButton status = new JButton("Nonaktifkan");
         private SupplierDto item;
         private ActionEditor() {
+            PillButton.small(edit, "outline");
+            PillButton.small(status, "secondary");
             panel.add(edit); panel.add(status);
             edit.addActionListener(event -> { fireEditingStopped(); editSupplier(item); });
             status.addActionListener(event -> { fireEditingStopped(); changeStatus(item); });

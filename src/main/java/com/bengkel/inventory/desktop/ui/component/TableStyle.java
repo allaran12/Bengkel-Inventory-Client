@@ -14,6 +14,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import java.awt.GridBagLayout;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
@@ -107,7 +109,7 @@ public final class TableStyle {
                 BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, UiColors.BORDER), cellPadding());
     }
 
-    private static String tooltip(JTable table, JLabel label, int column) {
+    public static String tooltip(JTable table, JLabel label, int column) {
         String text = label.getText();
         int width = table.getColumnModel().getColumn(column).getWidth();
         var insets = label.getInsets();
@@ -146,6 +148,25 @@ public final class TableStyle {
         if (content instanceof JScrollPane scroll) scrollPane(scroll);
         panel.add(content, BorderLayout.CENTER);
         return panel;
+    }
+
+    public static final class ActionCell extends JPanel implements javax.swing.table.TableCellRenderer {
+        private final PillButton button;
+
+        public ActionCell(String label) {
+            super(new GridBagLayout());
+            button = new PillButton(label);
+            PillButton.small(button, "outline");
+            add(button);
+        }
+
+        @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                boolean focused, int row, int column) {
+            setBackground(rowBackground(table, row, selected));
+            setBorder(focused ? BorderFactory.createLineBorder(UiColors.PRIMARY) : null);
+            button.getModel().setRollover(focused || getBackground().equals(UiColors.SURFACE_HOVER));
+            return this;
+        }
     }
 
     public static class CellRenderer extends DefaultTableCellRenderer {

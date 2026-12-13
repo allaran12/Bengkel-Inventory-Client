@@ -6,6 +6,9 @@ import com.bengkel.inventory.desktop.api.ProductApi;
 import com.bengkel.inventory.desktop.api.StockApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.CategoryDto;
 import com.bengkel.inventory.desktop.dto.PageDto;
@@ -116,7 +119,7 @@ public class StockMovementPanel extends BasePagePanel {
         categoryFilter.addItem(new CategoryOption(null, "Semua kategori"));
         categoryFilter.setPreferredSize(new Dimension(UiSpacing.STOCK_CATEGORY_FILTER_WIDTH, UiSpacing.INPUT_HEIGHT));
         productFilter.setPreferredSize(new Dimension(UiSpacing.STOCK_PRODUCT_FILTER_WIDTH, UiSpacing.INPUT_HEIGHT));
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0)); filters.setOpaque(false);
+        JPanel filters = new JPanel(new WrappingFlowLayout()); filters.setOpaque(false);
         filters.add(new JLabel("Periode")); filters.add(startDate); filters.add(new JLabel("–")); filters.add(endDate);
         filters.add(productFilter); filters.add(categoryFilter); filters.add(typeFilter);
         JButton apply = new JButton("Tampilkan"); apply.addActionListener(event -> load(0)); filters.add(apply);
@@ -124,8 +127,8 @@ public class StockMovementPanel extends BasePagePanel {
         setFilter(filters);
 
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); table.setFillsViewportHeight(true);
-        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
-        table.setFont(UiTypography.BODY); table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        TableStyle.apply(table);
+        table.setFont(UiTypography.BODY); table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
@@ -135,10 +138,12 @@ public class StockMovementPanel extends BasePagePanel {
                 }
             }
         });
+        for (int column = 5; column <= 8; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
+        PillButton.style(apply, "primary");
         table.getColumnModel().getColumn(5).setCellRenderer(new MovementQuantityRenderer(true));
         table.getColumnModel().getColumn(6).setCellRenderer(new MovementQuantityRenderer(false));
         JScrollPane scroll = new JScrollPane(table); scroll.setBorder(null);
-        states.add(new LoadingOverlay("Memuat mutasi stok…"), "loading"); states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
+        states.add(new LoadingOverlay("Memuat mutasi stok…"), "loading"); states.add(TableStyle.surface(scroll), "table");
         states.add(new EmptyStatePanel("Belum ada mutasi stok", "Mutasi pembelian, penjualan, dan penyesuaian akan tampil di sini.", null, null), "empty");
         setContent(states);
         pagination.setOnPageChanged((nextPage, nextSize) -> { page = nextPage; size = nextSize; load(nextPage); });
@@ -234,12 +239,12 @@ public class StockMovementPanel extends BasePagePanel {
         };
         return prefix + item.sumberId();
     }
-    private static DatePicker datePicker() { DatePickerSettings settings = new DatePickerSettings(); settings.setAllowKeyboardEditing(false); return new DatePicker(settings); }
+    private static DatePicker datePicker() { DatePickerSettings settings = new DatePickerSettings(); settings.setAllowKeyboardEditing(false); DatePicker picker = new DatePicker(settings); PillButton.styleCalendar(picker); return picker; }
     private record FilterData(List<ProductDto> products, List<CategoryDto> categories) { }
     private record CategoryOption(Long id, String name) { }
     private record TypeOption(String label, String value) { }
 
-    private final class MovementQuantityRenderer extends DefaultTableCellRenderer {
+    private final class MovementQuantityRenderer extends TableStyle.CellRenderer {
         private final boolean incoming;
         private MovementQuantityRenderer(boolean incoming) { this.incoming = incoming; }
         @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,

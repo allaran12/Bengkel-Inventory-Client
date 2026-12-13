@@ -5,6 +5,10 @@ import com.bengkel.inventory.desktop.api.ProductApi;
 import com.bengkel.inventory.desktop.api.SaleApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.PageDto;
 import com.bengkel.inventory.desktop.dto.ProductDto;
@@ -138,19 +142,19 @@ public final class SalePanel extends BasePagePanel {
         keyword.addActionListener(event -> load(0));
         startFilter.setDate(LocalDate.now().withDayOfMonth(1));
         endFilter.setDate(LocalDate.now());
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0));
+        JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(new JLabel("Periode")); filters.add(startFilter);
         filters.add(new JLabel("sampai")); filters.add(endFilter); filters.add(keyword);
         JButton apply = new JButton("Tampilkan");
         apply.addActionListener(event -> load(0)); filters.add(apply);
         setFilter(filters);
-        table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
-        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
+
+        TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
-        table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
@@ -163,9 +167,10 @@ public final class SalePanel extends BasePagePanel {
                 }
             }
         });
+        TableStyle.align(table, 2, SwingConstants.RIGHT);
         table.getColumnModel().getColumn(3).setCellRenderer(moneyRenderer());
         table.getColumnModel().getColumn(4).setCellRenderer(moneyRenderer());
-        table.getColumnModel().getColumn(6).setCellRenderer(new ActionRenderer());
+        table.getColumnModel().getColumn(6).setCellRenderer(new TableStyle.ActionCell("Lihat"));
         table.getColumnModel().getColumn(6).setCellEditor(new DetailEditor());
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
@@ -173,17 +178,17 @@ public final class SalePanel extends BasePagePanel {
                     showDetail(tableModel.rowAt(table.convertRowIndexToModel(table.getSelectedRow())));
             }
         });
-        table.getColumnModel().getColumn(0).setPreferredWidth(190);
-        table.getColumnModel().getColumn(1).setPreferredWidth(145);
-        table.getColumnModel().getColumn(2).setPreferredWidth(130);
-        table.getColumnModel().getColumn(3).setPreferredWidth(150);
-        table.getColumnModel().getColumn(4).setPreferredWidth(150);
-        table.getColumnModel().getColumn(5).setPreferredWidth(100);
-        table.getColumnModel().getColumn(6).setPreferredWidth(90);
+        table.getColumnModel().getColumn(0).setPreferredWidth(UIScale.scale(190));
+        table.getColumnModel().getColumn(1).setPreferredWidth(UIScale.scale(145));
+        table.getColumnModel().getColumn(2).setPreferredWidth(UIScale.scale(130));
+        table.getColumnModel().getColumn(3).setPreferredWidth(UIScale.scale(150));
+        table.getColumnModel().getColumn(4).setPreferredWidth(UIScale.scale(150));
+        table.getColumnModel().getColumn(5).setPreferredWidth(UIScale.scale(100));
+        table.getColumnModel().getColumn(6).setPreferredWidth(UIScale.scale(90));
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat penjualan…"), "loading");
-        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
+        states.add(TableStyle.surface(scroll), "table");
         states.add(emptyState, "empty");
         states.add(new JPanel(new BorderLayout()), "error");
         ((CardLayout) states.getLayout()).show(states, "table");
@@ -202,21 +207,23 @@ public final class SalePanel extends BasePagePanel {
         salePrice.textField().setEnabled(false);
         salePrice.textField().setEditable(false);
         addItemButton.addActionListener(event -> addSelectedProduct());
+        PillButton.style(saveButton, "primary");
         saveButton.addActionListener(event -> saveSale());
         cancelButton.addActionListener(event -> closeForm());
-        itemsTable.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
-        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(itemsTable);
+
+        TableStyle.apply(itemsTable);
         itemsTable.setFillsViewportHeight(true);
         itemsTable.setFont(UiTypography.BODY);
-        itemsTable.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        itemsTable.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         itemsTable.getTableHeader().setReorderingAllowed(false);
         itemsTable.getColumnModel().getColumn(3).setCellEditor(new DefaultCellEditor(new JTextField()));
         itemsTable.getColumnModel().getColumn(4).setCellEditor(new DefaultCellEditor(new JTextField()));
+        for (int column = 3; column <= 6; column++) TableStyle.align(itemsTable, column, SwingConstants.RIGHT);
         itemsTable.getColumnModel().getColumn(6).setCellRenderer(moneyRenderer());
-        itemsTable.getColumnModel().getColumn(7).setCellRenderer(new ActionRenderer("Hapus"));
+        itemsTable.getColumnModel().getColumn(7).setCellRenderer(new TableStyle.ActionCell("Hapus"));
         itemsTable.getColumnModel().getColumn(7).setCellEditor(new RemoveItemEditor());
         for (int column = 0; column < 7; column++) itemsTable.getColumnModel().getColumn(column).setCellRenderer(new SaleItemRenderer(column));
-        itemsTable.getColumnModel().getColumn(7).setCellRenderer(new ActionRenderer("Hapus"));
+        itemsTable.getColumnModel().getColumn(7).setCellRenderer(new TableStyle.ActionCell("Hapus"));
     }
 
     private JComponent buildSaleForm() {
@@ -489,7 +496,7 @@ public final class SalePanel extends BasePagePanel {
         String[] columns = {"Kode", "Nama Barang", "Satuan", "Jumlah", "Harga Jual", "Modal", "Subtotal", "Keuntungan"};
         Object[][] rows = detail.details().stream().map(item -> new Object[]{item.kodeBarang(), item.namaBarang(), item.satuan(),
             item.jumlah(), item.hargaJual(), item.hargaModal(), item.subtotal(), item.keuntungan()}).toArray(Object[][]::new);
-        JTable details = new JTable(rows, columns); details.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); com.bengkel.inventory.desktop.ui.component.TableStyle.apply(details); details.setEnabled(false);
+        JTable details = new JTable(rows, columns); details.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); TableStyle.apply(details); details.setEnabled(false);
         for (int column = 4; column < 8; column++) details.getColumnModel().getColumn(column).setCellRenderer(moneyRenderer());
         JPanel bottom = new JPanel(new GridBagLayout()); bottom.setOpaque(false); GridBagConstraints bc = constraints();
         bc.gridx = 0; bc.gridy = 0; bc.weightx = 1; bc.anchor = GridBagConstraints.LINE_END;
@@ -534,11 +541,11 @@ public final class SalePanel extends BasePagePanel {
     }
 
     private static DatePicker datePicker() {
-        DatePickerSettings settings = new DatePickerSettings(); settings.setLocale(Locale.forLanguageTag("id-ID")); return new DatePicker(settings);
+        DatePickerSettings settings = new DatePickerSettings(); settings.setLocale(Locale.forLanguageTag("id-ID")); DatePicker picker = new DatePicker(settings); PillButton.styleCalendar(picker); return picker;
     }
 
     private DefaultTableCellRenderer moneyRenderer() {
-        return new DefaultTableCellRenderer() {
+        return new TableStyle.CellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
                     boolean focused, int row, int column) {
                 super.getTableCellRendererComponent(source, value, selected, focused, row, column);
@@ -550,7 +557,8 @@ public final class SalePanel extends BasePagePanel {
 
     private final class DetailEditor extends AbstractCellEditor implements TableCellEditor {
         private final JButton button = new JButton("Lihat"); private SaleDto selected;
-        private DetailEditor() { button.addActionListener(event -> { fireEditingStopped(); showDetail(selected); }); }
+        private DetailEditor() {
+            PillButton.small(button, "outline"); button.addActionListener(event -> { fireEditingStopped(); showDetail(selected); }); }
         @Override public Component getTableCellEditorComponent(JTable source, Object value, boolean selectedRow, int row, int column) {
             selected = tableModel.rowAt(source.convertRowIndexToModel(row)); return button;
         }
@@ -559,22 +567,15 @@ public final class SalePanel extends BasePagePanel {
 
     private final class RemoveItemEditor extends AbstractCellEditor implements TableCellEditor {
         private final JButton button = new JButton("Hapus"); private int row;
-        private RemoveItemEditor() { button.addActionListener(event -> { fireEditingStopped(); itemsModel.remove(row); }); }
+        private RemoveItemEditor() {
+            PillButton.small(button, "outline"); button.addActionListener(event -> { fireEditingStopped(); itemsModel.remove(row); }); }
         @Override public Component getTableCellEditorComponent(JTable source, Object value, boolean selected, int row, int column) {
             this.row = source.convertRowIndexToModel(row); return button;
         }
         @Override public Object getCellEditorValue() { return null; }
     }
 
-    private static final class ActionRenderer extends JButton implements javax.swing.table.TableCellRenderer {
-        private ActionRenderer() { this("Lihat"); }
-        private ActionRenderer(String label) { setText(label); setFocusable(false); }
-        @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focused, int row, int column) {
-            setText(value instanceof String text ? text : getText()); return this;
-        }
-    }
-
-    private final class SaleItemRenderer extends DefaultTableCellRenderer {
+    private final class SaleItemRenderer extends TableStyle.CellRenderer {
         private final int renderedColumn;
         private SaleItemRenderer(int column) { renderedColumn = column; }
         @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected, boolean focused, int row, int column) {

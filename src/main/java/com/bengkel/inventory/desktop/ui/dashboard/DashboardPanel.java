@@ -225,6 +225,7 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private static void styleDatePicker(DatePicker picker) {
+        PillButton.styleCalendar(picker);
         picker.getComponentDateTextField().setFont(UiTypography.BODY);
         picker.getComponentDateTextField().setPreferredSize(new Dimension(UIScale.scale(160), UIScale.scale(UiSpacing.INPUT_HEIGHT)));
     }
@@ -363,7 +364,7 @@ public final class DashboardPanel extends BasePagePanel {
             TableStyle.align(table, 3, SwingConstants.RIGHT);
             TableStyle.align(table, 4, SwingConstants.CENTER);
             table.getColumnModel().getColumn(4).setCellRenderer(new BadgeCellRenderer());
-            table.getColumnModel().getColumn(5).setCellRenderer(new PurchaseButtonRenderer());
+            table.getColumnModel().getColumn(5).setCellRenderer(new TableStyle.ActionCell("Catat Pembelian"));
             addPurchaseAction(table, (LowStockTableModel) model);
         }
         JScrollPane preview = TableStyle.scrollPane(new JScrollPane(table));
@@ -455,26 +456,6 @@ public final class DashboardPanel extends BasePagePanel {
                 case 4 -> item.stok() == 0 ? "Habis" : "Stok Rendah";
                 default -> "Catat Pembelian";
             };
-        }
-    }
-
-    private static final class PurchaseButtonRenderer extends JPanel implements javax.swing.table.TableCellRenderer {
-        private final PillButton button = new PillButton("Catat Pembelian");
-
-        private PurchaseButtonRenderer() {
-            super(new GridBagLayout());
-            PillButton.style(button, "outline");
-            Dimension preferred = button.getPreferredSize();
-            button.setPreferredSize(new Dimension(preferred.width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
-            add(button);
-        }
-
-        @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
-                boolean focused, int row, int column) {
-            setBackground(TableStyle.rowBackground(table, row, selected));
-            setBorder(focused ? BorderFactory.createLineBorder(UiColors.PRIMARY) : null);
-            button.getModel().setRollover(focused || getBackground().equals(UiColors.SURFACE_HOVER));
-            return this;
         }
     }
 

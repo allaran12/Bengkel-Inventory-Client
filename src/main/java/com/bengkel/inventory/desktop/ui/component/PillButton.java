@@ -59,8 +59,19 @@ public class PillButton extends JButton {
         style(button, kind);
         button.setFont(UiTypography.BUTTON_SMALL);
         button.setMargin(new java.awt.Insets(0, UiSpacing.XS, 0, UiSpacing.XS));
+        button.setPreferredSize(null);
         Dimension preferred = button.getPreferredSize();
         button.setPreferredSize(new Dimension(preferred.width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
+    }
+
+    public static void styleCalendar(com.github.lgooddatepicker.components.DatePicker picker) {
+        JButton toggle = picker.getComponentToggleCalendarButton();
+        toggle.setText("");
+        toggle.setIcon(new com.formdev.flatlaf.extras.FlatSVGIcon(
+                "com/bengkel/inventory/desktop/icons/calendar.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
+                .setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(ignored -> UiColors.PRIMARY)));
+        toggle.getAccessibleContext().setAccessibleName("Buka kalender");
+        style(toggle, "secondary");
     }
 
     public static final class IconButton extends PillButton {

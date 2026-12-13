@@ -5,6 +5,9 @@ import com.bengkel.inventory.desktop.api.ProductApi;
 import com.bengkel.inventory.desktop.api.StockApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.PageDto;
 import com.bengkel.inventory.desktop.dto.ProductDto;
@@ -105,23 +108,24 @@ public class StockAdjustmentPanel extends BasePagePanel {
         JButton apply = new JButton("Tampilkan");
         apply.addActionListener(event -> load(0));
         productFilter.setPreferredSize(new Dimension(UiSpacing.STOCK_PRODUCT_FILTER_WIDTH, UiSpacing.INPUT_HEIGHT));
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0));
+        JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(new JLabel("Periode")); filters.add(startDate); filters.add(new JLabel("–")); filters.add(endDate);
         filters.add(productFilter); filters.add(apply);
         setFilter(filters);
 
-        table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT);
-        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
+
+        TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setFont(UiTypography.BODY);
-        table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
+        for (int column = 3; column <= 5; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
         table.getColumnModel().getColumn(5).setCellRenderer(new DifferenceRenderer());
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat penyesuaian stok…"), "loading");
-        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(scroll), "table");
+        states.add(TableStyle.surface(scroll), "table");
         states.add(new EmptyStatePanel("Belum ada penyesuaian", "Penyesuaian stok yang tersimpan akan tampil di sini.", null, null), "empty");
         setContent(states);
         pagination.setOnPageChanged((nextPage, nextSize) -> { page = nextPage; size = nextSize; load(nextPage); });
@@ -216,6 +220,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
             addField(form, c, "Alasan *", reason);
             error.setForeground(UiColors.DANGER);
             addField(form, c, "", error);
+            PillButton.style(save, "primary");
             JButton cancel = new JButton("Batal"); cancel.addActionListener(event -> dispose());
             save.addActionListener(event -> submit());
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
@@ -284,10 +289,10 @@ public class StockAdjustmentPanel extends BasePagePanel {
     private static DatePicker datePicker() {
         DatePickerSettings settings = new DatePickerSettings();
         settings.setAllowKeyboardEditing(false);
-        return new DatePicker(settings);
+        DatePicker picker = new DatePicker(settings); PillButton.styleCalendar(picker); return picker;
     }
 
-    private static final class DifferenceRenderer extends DefaultTableCellRenderer {
+    private static final class DifferenceRenderer extends TableStyle.CellRenderer {
         @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
                 boolean focused, int row, int column) {
             super.getTableCellRendererComponent(table, value, selected, focused, row, column);

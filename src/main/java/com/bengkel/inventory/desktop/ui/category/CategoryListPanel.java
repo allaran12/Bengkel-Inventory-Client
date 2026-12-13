@@ -6,6 +6,10 @@ import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.LoadingDelay;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.CategoryDto;
 import com.bengkel.inventory.desktop.dto.PageDto;
@@ -106,19 +110,19 @@ public class CategoryListPanel extends BasePagePanel {
         statusFilter.setToolTipText("Filter status kategori");
         statusFilter.getAccessibleContext().setAccessibleName("Filter status kategori");
         statusFilter.addActionListener(event -> load(0));
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0));
+        JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(searchField);
         filters.add(new JLabel("Tampilkan:"));
         filters.add(statusFilter);
         setFilter(filters);
 
-        table.setRowHeight(44);
-        com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table);
+
+        TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
-        table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
@@ -134,9 +138,9 @@ public class CategoryListPanel extends BasePagePanel {
             }
         });
         TableColumnModel columns = table.getColumnModel();
-        columns.getColumn(0).setPreferredWidth(380);
-        columns.getColumn(1).setPreferredWidth(130);
-        columns.getColumn(2).setPreferredWidth(230);
+        columns.getColumn(0).setPreferredWidth(UIScale.scale(380));
+        columns.getColumn(1).setPreferredWidth(UIScale.scale(130));
+        columns.getColumn(2).setPreferredWidth(UIScale.scale(230));
         columns.getColumn(1).setCellRenderer(new com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer());
         columns.getColumn(2).setCellRenderer(new ActionRenderer());
         columns.getColumn(2).setCellEditor(new ActionEditor());
@@ -146,7 +150,7 @@ public class CategoryListPanel extends BasePagePanel {
         tableScroll.setOpaque(false);
         tableScroll.add(scrollPane, BorderLayout.CENTER);
         states.add(new LoadingOverlay("Memuat kategori…"), "loading");
-        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(tableScroll), "table");
+        states.add(TableStyle.surface(tableScroll), "table");
         states.add(new EmptyStatePanel("Kategori belum ditemukan",
                 "Periksa pencarian dan filter, atau tambahkan kategori baru.", "Tambah Kategori", () -> editCategory(null)), "empty");
         ((CardLayout) states.getLayout()).show(states, "table");
@@ -309,6 +313,7 @@ public class CategoryListPanel extends BasePagePanel {
             form.add(error, constraints);
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
             actions.setOpaque(false);
+            PillButton.style(save, "primary");
             JButton cancel = new JButton("Batal");
             cancel.addActionListener(event -> dispose());
             save.addActionListener(event -> submit());
@@ -373,11 +378,13 @@ public class CategoryListPanel extends BasePagePanel {
 
     private final class ActionRenderer extends JPanel implements TableCellRenderer {
         private final JButton edit = new JButton("Ubah");
-        private final JButton status = new JButton();
+        private final JButton status = new JButton("Nonaktifkan");
 
         private ActionRenderer() {
-            super(new FlowLayout(FlowLayout.LEFT, UiSpacing.XS, 0));
+            super(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), UIScale.scale(UiSpacing.XS)));
             setOpaque(true);
+            PillButton.small(edit, "outline");
+            PillButton.small(status, "secondary");
             add(edit);
             add(status);
         }
@@ -411,12 +418,14 @@ public class CategoryListPanel extends BasePagePanel {
     }
 
     private final class ActionEditor extends AbstractCellEditor implements TableCellEditor {
-        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.XS, 0));
+        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), UIScale.scale(UiSpacing.XS)));
         private final JButton edit = new JButton("Ubah");
-        private final JButton status = new JButton();
+        private final JButton status = new JButton("Nonaktifkan");
         private CategoryDto item;
 
         private ActionEditor() {
+            PillButton.small(edit, "outline");
+            PillButton.small(status, "secondary");
             panel.add(edit);
             panel.add(status);
             edit.addActionListener(event -> { fireEditingStopped(); editCategory(item); });
