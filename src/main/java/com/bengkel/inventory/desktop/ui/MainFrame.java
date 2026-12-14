@@ -63,7 +63,10 @@ import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
-import javax.swing.Timer;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import com.bengkel.inventory.desktop.ui.motion.Easing;
+import com.bengkel.inventory.desktop.ui.motion.Tween;
 import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
@@ -96,6 +99,7 @@ public class MainFrame extends JFrame {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setComposite(java.awt.AlphaComposite.SrcOver.derive(drawerProgress));
             g.setColor(UiColors.DRAWER_DIMMER);
             g.fillRect(0, 0, getWidth(), getHeight());
             g.dispose();
@@ -105,7 +109,7 @@ public class MainFrame extends JFrame {
     private JButton profileButton;
     private boolean drawerOpen;
     private float drawerProgress;
-    private Timer drawerTimer;
+    private Animation drawerMotion;
     private AutoCloseable subscriptions;
     private boolean loggingOut;
     private PurchasePanel purchasePanel;
@@ -157,10 +161,11 @@ public class MainFrame extends JFrame {
                     case "Mutasi Stok" -> createStockMovementPanel();
                     case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient), this::showPage,
                             canOpenPage("Pembelian") ? lowStockItem -> {
-                                if (purchasePanel != null) {
-                                    showPage("Pembelian");
-                                    purchasePanel.openNewPurchase(null);
-                                }
+                                var products = new com.bengkel.inventory.desktop.api.ProductApi(apiClient);
+                                new SwingTask<>(() -> products.findById(lowStockItem.productId()),
+                                        product -> { if ("Dashboard".equals(currentPage)) openPurchase(product); },
+                                        error -> Toast.show(getLayeredPane(), "Data barang gagal dimuat.", Toast.Type.ERROR),
+                                        () -> { }).execute();
                             } : null, this::setConnectivity);
                     case "Laporan" -> new ReportPanel(new com.bengkel.inventory.desktop.api.ReportApi(apiClient),
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient), new CategoryApi(apiClient),
@@ -193,18 +198,19 @@ public class MainFrame extends JFrame {
         overlay.add(shell, JLayeredPane.DEFAULT_LAYER);
         overlay.add(dimmer, JLayeredPane.MODAL_LAYER);
         overlay.add(profileDrawer, JLayeredPane.POPUP_LAYER);
-        overlay.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close-profile");
-        overlay.getActionMap().put("close-profile", new javax.swing.AbstractAction() {
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close-profile");
+        getRootPane().getActionMap().put("close-profile", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) { closeProfileDrawer(); }
         });
-        overlay.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F3, 0), "new-purchase");
-        overlay.getActionMap().put("new-purchase", new javax.swing.AbstractAction() {
+        if (purchasePanel != null) getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F3, 0), "new-purchase");
+        getRootPane().getActionMap().put("new-purchase", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) {
                 if (!dimmer.isVisible()) openPurchase(null);
             }
         });
-        overlay.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "new-sale");
-        overlay.getActionMap().put("new-sale", new javax.swing.AbstractAction() {
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "new-sale");
+        getRootPane().getActionMap().put("new-sale", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) {
                 if (!dimmer.isVisible()) openSale();
             }
@@ -250,15 +256,15 @@ public class MainFrame extends JFrame {
         if (salePanel == null) return;
         if (!"Penjualan".equals(currentPage) || salePanel.confirmNavigationAway()) {
             showPage("Penjualan");
-            salePanel.openNewSale();
+            if ("Penjualan".equals(currentPage)) salePanel.openNewSale();
         }
     }
 
     public void openPurchase(com.bengkel.inventory.desktop.dto.ProductDto initialProduct) {
         if (purchasePanel == null) return;
         if (!"Pembelian".equals(currentPage) || purchasePanel.confirmNavigationAway()) {
-            purchasePanel.openNewPurchase(initialProduct);
             showPage("Pembelian");
+            if ("Pembelian".equals(currentPage)) purchasePanel.openNewPurchase(initialProduct);
         }
     }
 
@@ -480,6 +486,7 @@ public class MainFrame extends JFrame {
         drawerOpen = true;
         dimmer.setVisible(true);
         profileDrawer.setVisible(true);
+        overlay.doLayout();
         profileDrawer.onOpened();
         animateProfileDrawer(1f);
     }
@@ -491,30 +498,21 @@ public class MainFrame extends JFrame {
     }
 
     private void animateProfileDrawer(float target) {
-        if (drawerTimer != null) drawerTimer.stop();
+        if (drawerMotion != null) drawerMotion.cancel();
         float start = drawerProgress;
-        long startedAt = System.nanoTime();
-        drawerTimer = new Timer(UiSpacing.DRAWER_FRAME_MS, event -> {
-            float time = Math.min(1f, (System.nanoTime() - startedAt) / (UiSpacing.DRAWER_ANIMATION_MS * 1_000_000f));
-            float eased = time * time * (3f - 2f * time);
-            drawerProgress = start + (target - start) * eased;
-            overlay.doLayout();
-            overlay.repaint();
-            if (time >= 1f) {
-                ((Timer) event.getSource()).stop();
-                if (drawerOpen) {
-                    Component focus = getFocusOwner();
-                    if (focus == null || !javax.swing.SwingUtilities.isDescendingFrom(focus, profileDrawer)) {
-                        profileDrawer.onOpened();
-                    }
-                } else {
-                    profileDrawer.setVisible(false);
-                    dimmer.setVisible(false);
-                    profileButton.requestFocusInWindow();
-                }
+        drawerMotion = AnimationManager.play(240, Easing.EASE_IN_OUT, progress -> {
+            drawerProgress = (float) Tween.lerp(start, target, progress);
+            profileDrawer.setLocation(overlay.getWidth() - Math.round(profileDrawer.getWidth() * drawerProgress), 0);
+            dimmer.repaint();
+        }, () -> {
+            if (drawerOpen) {
+                profileDrawer.onOpened();
+            } else {
+                profileDrawer.setVisible(false);
+                dimmer.setVisible(false);
+                profileButton.requestFocusInWindow();
             }
         });
-        drawerTimer.start();
     }
 
     private void refreshRestoredData() {
@@ -586,7 +584,7 @@ public class MainFrame extends JFrame {
     }
 
     @Override public void dispose() {
-        if (drawerTimer != null) drawerTimer.stop();
+        if (drawerMotion != null) drawerMotion.cancel();
         if (subscriptions != null) {
             try {
                 subscriptions.close();

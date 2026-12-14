@@ -26,8 +26,10 @@ public final class ServerSettingsPanel extends JPanel {
     private final JButton save = new JButton("Simpan");
     private final JLabel status = new JLabel();
     private boolean saving;
+    private final boolean animationEnabled;
 
     public ServerSettingsPanel(ClientConfig config, Consumer<ClientConfig> onSaved) {
+        animationEnabled = config.animationEnabled();
         setOpaque(false);
         setLayout(new BorderLayout(0, UiSpacing.SM));
         address.setText(config.baseUri().toString());
@@ -87,7 +89,7 @@ public final class ServerSettingsPanel extends JPanel {
         ClientConfig updated;
         try {
             updated = new ClientConfig(URI.create(address.getText().strip()),
-                    seconds(connection), seconds(request), seconds(longRequest));
+                    seconds(connection), seconds(request), seconds(longRequest), animationEnabled);
         } catch (IllegalArgumentException exception) {
             MessageDialog.error(this, "Isi alamat HTTP atau HTTPS yang valid dan batas waktu dalam detik positif.");
             return;

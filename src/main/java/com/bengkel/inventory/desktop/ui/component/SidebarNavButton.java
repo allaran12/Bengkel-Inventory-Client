@@ -16,14 +16,16 @@ import java.awt.event.FocusEvent;
 import javax.swing.BorderFactory;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
-import javax.swing.Timer;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import com.bengkel.inventory.desktop.ui.motion.Easing;
+import com.bengkel.inventory.desktop.ui.motion.Tween;
 
 public final class SidebarNavButton extends JToggleButton {
-    private final Timer transition = new Timer(UiMetrics.ANIMATION_TICK, event -> updateHover());
-    private float hover;
-    private float start;
-    private float target;
-    private long startedAt;
+    private static final Color[] HOVER_COLORS = Tween.palette(UiColors.SIDEBAR_BG, UiColors.SIDEBAR_HOVER);
+    private Animation transition;
+    private double hover;
+    private double target;
     private boolean keyboardFocus;
 
     public SidebarNavButton(String label, String resource) {
@@ -53,16 +55,12 @@ public final class SidebarNavButton extends JToggleButton {
         float requested = getModel().isRollover() ? 1 : 0;
         if (requested == target) return;
         target = requested;
-        start = hover;
-        startedAt = System.nanoTime();
-        transition.restart();
-    }
-
-    private void updateHover() {
-        float progress = Math.min(1, (System.nanoTime() - startedAt) / (UiMetrics.HOVER_MILLIS * 1_000_000f));
-        hover = start + (target - start) * progress;
-        repaint();
-        if (progress >= 1) transition.stop();
+        if (transition != null) transition.cancel();
+        double start = hover;
+        transition = AnimationManager.play(UiMetrics.HOVER_MILLIS, Easing.EASE_OUT, progress -> {
+            hover = Tween.lerp(start, requested, progress);
+            repaint();
+        }, () -> { });
     }
 
     @Override protected void processFocusEvent(FocusEvent event) {
@@ -79,7 +77,7 @@ public final class SidebarNavButton extends JToggleButton {
         int arc = UIScale.scale(UiSpacing.SIDEBAR_ITEM_RADIUS);
         if (isSelected() || hover > 0) {
             copy.setColor(isSelected() ? UiColors.SIDEBAR_ACTIVE
-                    : UiColors.mix(UiColors.SIDEBAR_BG, UiColors.SIDEBAR_HOVER, hover));
+                    : Tween.color(HOVER_COLORS, hover));
             copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, height, arc, arc);
         }
         if (isSelected()) {
@@ -99,7 +97,7 @@ public final class SidebarNavButton extends JToggleButton {
     }
 
     @Override public void removeNotify() {
-        transition.stop();
+        if (transition != null) transition.cancel();
         super.removeNotify();
     }
 

@@ -66,6 +66,7 @@ public final class BengkelDesktopApp {
     }
 
     private void startSession(ClientConfig config) {
+        com.bengkel.inventory.desktop.ui.motion.AnimationManager.configure(config.animationEnabled());
         if (session != null) session.clear();
         UserSession current = new UserSession();
         session = current;

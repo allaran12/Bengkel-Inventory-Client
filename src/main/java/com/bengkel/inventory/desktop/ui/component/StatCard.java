@@ -24,19 +24,40 @@ import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
-import javax.swing.Timer;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import com.bengkel.inventory.desktop.ui.motion.Easing;
+import com.bengkel.inventory.desktop.ui.motion.Tween;
 
 public final class StatCard extends RoundedPanel {
     private final JLabel amount = new JLabel();
     private final JLabel detail = new JLabel();
-    private final Timer transition = new Timer(UiMetrics.ANIMATION_TICK, event -> updateHover());
-    private float hover;
-    private float start;
-    private float target;
-    private long startedAt;
+    private Animation transition;
+    private Animation countUp;
+    private java.math.BigDecimal shownValue;
+    private java.math.BigDecimal targetValue;
+    private final java.awt.Color[] hoverColors;
+    private double hover;
 
     public StatCard(String title, String icon, Runnable open) {
         super(UiColors.BG_SURFACE, UiMetrics.STAT_RADIUS);
+        java.awt.Color iconBg = switch (title) {
+            case "Stok Rendah" -> UiColors.LOW_STOCK_BG;
+            case "Stok Habis" -> UiColors.DANGER_BG;
+            case "Estimasi Keuntungan" -> UiColors.SUCCESS_BG;
+            default -> UiColors.PRIMARY_SOFT;
+        };
+        java.awt.Color iconColor = switch (title) {
+            case "Stok Rendah" -> UiColors.LOW_STOCK;
+            case "Stok Habis" -> UiColors.DANGER;
+            case "Estimasi Keuntungan" -> UiColors.SUCCESS;
+            default -> UiColors.PRIMARY;
+        };
+        hoverColors = Tween.palette(UiColors.CARD_BORDER, switch (title) {
+            case "Stok Rendah" -> UiColors.LOW_STOCK_BORDER;
+            case "Stok Habis" -> UiColors.DANGER_BORDER;
+            default -> UiColors.INFO_BORDER;
+        });
         setOutline(null);
         setLayout(new BorderLayout());
         setFocusable(true);
@@ -54,7 +75,7 @@ public final class StatCard extends RoundedPanel {
         heading.setAlignmentX(LEFT_ALIGNMENT);
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(UiMetrics.ICON_BADGE_SIZE)));
         heading.add(new IconBadge(icon, UiMetrics.STAT_ICON_SIZE, UiMetrics.ICON_BADGE_SIZE,
-                UiMetrics.ICON_BADGE_SIZE, UiColors.PRIMARY_SOFT, UiColors.PRIMARY), BorderLayout.WEST);
+                UiMetrics.ICON_BADGE_SIZE, iconBg, iconColor), BorderLayout.WEST);
         JLabel label = new JLabel(title);
         label.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         label.setForeground(UiColors.TEXT_PRIMARY);
@@ -63,7 +84,7 @@ public final class StatCard extends RoundedPanel {
         stack.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
         amount.setAlignmentX(LEFT_ALIGNMENT);
         amount.setFont(UiTypography.STAT);
-        amount.setForeground(UiColors.TEXT_PRIMARY);
+        amount.setForeground(iconBg == UiColors.LOW_STOCK_BG || iconBg == UiColors.DANGER_BG ? iconColor : UiColors.TEXT_PRIMARY);
         stack.add(amount);
         detail.setAlignmentX(LEFT_ALIGNMENT);
         detail.setForeground(UiColors.TEXT_SECONDARY);
@@ -97,23 +118,29 @@ public final class StatCard extends RoundedPanel {
         detail.setText(caption);
     }
 
-    public void setLoading(boolean loading) {
-        if (loading) amount.setText("…");
+    public void showValue(java.math.BigDecimal value, java.util.function.Function<java.math.BigDecimal, String> format,
+                          String caption) {
+        if (value == null) { showValue("—", caption); return; }
+        detail.setText(caption);
+        if (targetValue != null && targetValue.compareTo(value) == 0) return;
+        if (countUp != null) countUp.cancel();
+        targetValue = value;
+        java.math.BigDecimal from = shownValue == null ? java.math.BigDecimal.ZERO : shownValue;
+        java.math.BigDecimal difference = value.subtract(from);
+        countUp = AnimationManager.play(500, Easing.EASE_OUT, progress -> {
+            shownValue = progress == 1 ? value : from.add(difference.multiply(java.math.BigDecimal.valueOf(progress)));
+            showValue(format.apply(shownValue), caption);
+        }, () -> { });
     }
 
     private void animate(boolean entered) {
-        start = hover;
-        target = entered ? 1 : 0;
-        startedAt = System.nanoTime();
-        setLifted(entered);
-        transition.restart();
-    }
-
-    private void updateHover() {
-        float progress = Math.min(1, (System.nanoTime() - startedAt) / (UiMetrics.HOVER_MILLIS * 1_000_000f));
-        hover = start + (target - start) * progress;
-        setSurface(UiColors.mix(UiColors.BG_SURFACE, UiColors.SURFACE_HOVER, hover));
-        if (progress >= 1) transition.stop();
+        if (transition != null) transition.cancel();
+        double start = hover;
+        transition = AnimationManager.play(UiMetrics.HOVER_MILLIS, Easing.EASE_OUT, progress -> {
+            hover = Tween.lerp(start, entered ? 1 : 0, progress);
+            setOutline(Tween.color(hoverColors, hover));
+            setLifted(hover >= .5);
+        }, () -> { });
     }
 
     @Override protected void paintComponent(Graphics graphics) {
@@ -131,7 +158,8 @@ public final class StatCard extends RoundedPanel {
     }
 
     @Override public void removeNotify() {
-        transition.stop();
+        if (transition != null) transition.cancel();
+        if (countUp != null) countUp.cancel();
         super.removeNotify();
     }
 }

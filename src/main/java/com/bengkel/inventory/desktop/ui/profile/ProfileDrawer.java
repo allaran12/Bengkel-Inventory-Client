@@ -62,13 +62,14 @@ public final class ProfileDrawer extends JPanel {
     private final URI server;
     private final BackupHistory history = new BackupHistory(ClientConfig.dataDirectory().resolve("backup-history.json"));
     private final JButton close = new JButton("×");
-    private final JButton create = action("Cadangkan Sekarang", UiColors.PRIMARY);
+    private final JButton create = action("Simpan Cadangan", UiColors.PRIMARY);
     private final JButton signOut = action("Keluar", UiColors.DANGER);
     private final JTextField filename = new JTextField(17);
     private final JPanel recent = stack();
     private final boolean admin;
     private final Runnable onRestored;
     private boolean historyLoaded;
+    private boolean backingUp;
 
     public ProfileDrawer(Frame owner, AuthApi.LoginData login, ApiClient apiClient, Runnable onClose,
             Runnable onLogout, Runnable onRestored) {
@@ -190,7 +191,14 @@ public final class ProfileDrawer extends JPanel {
     }
 
     private void createBackup() {
-        runOperation(() -> {
+        if (backingUp) return;
+        backingUp = true;
+        create.setEnabled(false);
+        create.setText("Menyimpan cadangan…");
+        var spinner = new com.bengkel.inventory.desktop.ui.component.MotionSpinner();
+        create.setIcon(spinner);
+        spinner.start(create);
+        new SwingTask<>(() -> {
             BackupDto backup = backups.create();
             try {
                 return new BackupResult(backup, history.remember(server, backup));
@@ -200,12 +208,26 @@ public final class ProfileDrawer extends JPanel {
             }
         }, result -> {
             if (result.history() != null) showHistory(result.history());
-            MessageDialog.info(owner, "Cadangan berhasil dibuat. " + result.backup().filename() + " · "
-                    + description(result.backup()) + (result.history() == null ? " · Riwayat lokal gagal disimpan." : ""));
-        });
+            if (owner instanceof javax.swing.JFrame frame && owner.isDisplayable()) {
+                com.bengkel.inventory.desktop.ui.component.Toast.show(frame.getLayeredPane(),
+                        "Cadangan berhasil dibuat. " + result.backup().filename()
+                        + (result.history() == null ? " · Riwayat lokal gagal disimpan." : ""),
+                        com.bengkel.inventory.desktop.ui.component.Toast.Type.SUCCESS);
+            }
+        }, error -> {
+            if (owner.isDisplayable()) MessageDialog.error(owner,
+                    error instanceof ApiException apiError ? apiError.getMessage() : "Cadangan gagal dibuat.");
+        }, () -> {
+            spinner.stop();
+            create.setIcon(null);
+            create.setText("Simpan Cadangan");
+            create.setEnabled(true);
+            backingUp = false;
+        }).execute();
     }
 
     private void restore() {
+        if (backingUp) return;
         String selected = filename.getText().strip();
         if (!BackupDto.isValidFilename(selected)) {
             MessageDialog.error(owner, "Pilih cadangan atau masukkan nama file bengkel_inventory_yyyyMMdd_HHmmss.sql.");
@@ -357,7 +379,7 @@ public final class ProfileDrawer extends JPanel {
         int arc = UIScale.scale(UiMetrics.DIALOG_RADIUS);
         g.setColor(UiColors.SHADOW);
         g.fillRoundRect(shadow / 2, 0, getWidth() + arc, getHeight(), arc, arc);
-        g.setColor(UiColors.BG_SURFACE);
+        g.setColor(UiColors.BG_APP);
         g.fillRoundRect(shadow, 0, getWidth() + arc, getHeight(), arc, arc);
         g.dispose();
     }

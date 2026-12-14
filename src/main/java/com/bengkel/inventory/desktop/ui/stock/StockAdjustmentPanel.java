@@ -173,7 +173,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
         }
         AdjustmentDialog dialog = new AdjustmentDialog(products, selected == null ? null : selected.id());
         pendingProduct = null;
-        dialog.setVisible(true);
+        com.bengkel.inventory.desktop.ui.component.ScrimDialog.show(dialog);
     }
 
     private void showError(Throwable throwable) {
@@ -277,7 +277,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
             saving = true; save.setEnabled(false); save.setText("Menyimpan…"); product.setEnabled(false); physicalStock.setEnabled(false); reason.setEnabled(false);
             new SwingTask<>(() -> stockApi.createAdjustment(new StockAdjustmentCreateRequest(selected.id(), next, reasonText)), result -> {
                 dispose(); AppEventBus.publish(AppEventBus.Kind.STOCK);
-                Toast.show(StockAdjustmentPanel.this.getRootPane().getLayeredPane(), "Penyesuaian stok berhasil disimpan.", Toast.Type.SUCCESS);
+                Toast.show(StockAdjustmentPanel.this.getRootPane().getLayeredPane(), "Stok fisik & catatan aplikasi kini sinkron (" + result.stokFisik() + " " + selected.satuan() + ")!", Toast.Type.SUCCESS);
             }, throwable -> {
                 saving = false; save.setEnabled(true); save.setText("Simpan"); product.setEnabled(true); reason.setEnabled(true);
                 error.setText(throwable instanceof ApiException apiError ? apiError.getMessage() : "Penyesuaian gagal disimpan. Periksa koneksi lalu coba lagi.");

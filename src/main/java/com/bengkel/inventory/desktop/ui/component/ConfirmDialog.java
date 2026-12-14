@@ -105,7 +105,7 @@ public final class ConfirmDialog {
         dialog.pack();
         dialog.setLocationRelativeTo(parent);
         if (danger) SwingUtilities.invokeLater((requiredText == null ? cancel : input)::requestFocusInWindow);
-        dialog.setVisible(true);
+        ScrimDialog.show(dialog);
         return confirmed[0];
     }
 

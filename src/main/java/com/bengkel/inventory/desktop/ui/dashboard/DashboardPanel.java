@@ -58,7 +58,9 @@ import java.awt.event.MouseEvent;
 import javax.swing.AbstractAction;
 import javax.swing.Icon;
 import javax.swing.KeyStroke;
-import javax.swing.Timer;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import java.math.BigDecimal;
 import javax.swing.table.TableColumn;
 
 public final class DashboardPanel extends BasePagePanel {
@@ -80,10 +82,7 @@ public final class DashboardPanel extends BasePagePanel {
     private final JLabel rangeLabel = new JLabel();
     private final RefreshIcon refreshIcon = new RefreshIcon();
     private final JButton refreshButton = new PillButton.IconButton("Muat ulang", refreshIcon);
-    private final Timer refreshMotion = new Timer(UiMetrics.ANIMATION_TICK, event -> {
-        refreshIcon.frame = (refreshIcon.frame + 1) % RefreshIcon.FRAMES;
-        refreshButton.repaint();
-    });
+    private Animation refreshMotion;
     private final JPanel cardsPanel = new JPanel(new GridLayout(2, 3, UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.MD)));
     private final JPanel tablesPanel = new JPanel(new GridBagLayout());
     private StatCard productCard;
@@ -237,8 +236,10 @@ public final class DashboardPanel extends BasePagePanel {
 
     private void loadData() {
         refreshButton.setEnabled(false);
-        refreshMotion.start();
-        for (Component card : cardsPanel.getComponents()) ((StatCard) card).setLoading(true);
+        refreshMotion = AnimationManager.loop(900, progress -> {
+            refreshIcon.frame = (int) (progress * RefreshIcon.FRAMES) % RefreshIcon.FRAMES;
+            refreshButton.repaint();
+        });
         new SwingTask<>(
                 () -> dashboardApi.getSummary(Optional.of(startDate), Optional.of(endDate)),
                 result -> { onConnectivity.accept(true); summary = result; setContent(dashboardScroller); render(); },
@@ -248,7 +249,7 @@ public final class DashboardPanel extends BasePagePanel {
                             "Gagal memuat dashboard: " + error.getMessage(), this::loadData));
                 },
                 () -> {
-                    refreshMotion.stop();
+                    if (refreshMotion != null) refreshMotion.cancel();
                     refreshIcon.frame = 0;
                     refreshButton.setEnabled(true);
                     refreshButton.repaint();
@@ -258,14 +259,14 @@ public final class DashboardPanel extends BasePagePanel {
 
     private void render() {
         if (summary == null) return;
-        productCard.showValue(String.valueOf(summary.totalJenisBarang()), "Barang aktif");
+        productCard.showValue(BigDecimal.valueOf(summary.totalJenisBarang()), value -> Integer.toString(value.intValue()), "Barang aktif");
         int low = summary.jumlahStokRendah();
-        lowCard.showValue(String.valueOf(low), low == 0 ? "Semua aman" : "Perlu diperiksa");
+        lowCard.showValue(BigDecimal.valueOf(low), value -> Integer.toString(value.intValue()), low == 0 ? "Semua aman" : "Perlu diperiksa");
         int empty = summary.jumlahStokHabis();
-        emptyCard.showValue(String.valueOf(empty), empty == 0 ? "Semua aman" : "Segera isi ulang");
-        purchaseCard.showValue(MoneyFormatter.format(summary.nilaiPembelian()), "Pada periode ini");
-        saleCard.showValue(MoneyFormatter.format(summary.nilaiPenjualan()), "Pada periode ini");
-        profitCard.showValue(MoneyFormatter.format(summary.keuntungan()), "Berdasarkan transaksi");
+        emptyCard.showValue(BigDecimal.valueOf(empty), value -> Integer.toString(value.intValue()), empty == 0 ? "Semua aman" : "Segera isi ulang");
+        purchaseCard.showValue(summary.nilaiPembelian(), MoneyFormatter::format, "Pada periode ini");
+        saleCard.showValue(summary.nilaiPenjualan(), MoneyFormatter::format, "Pada periode ini");
+        profitCard.showValue(summary.keuntungan(), MoneyFormatter::format, "Berdasarkan transaksi");
         renderTables();
     }
 
@@ -453,7 +454,7 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     @Override public void removeNotify() {
-        refreshMotion.stop();
+        if (refreshMotion != null) refreshMotion.cancel();
         super.removeNotify();
     }
 

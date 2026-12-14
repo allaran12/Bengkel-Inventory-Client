@@ -7,6 +7,8 @@ import com.bengkel.inventory.desktop.api.SupplierApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.Badge;
+import com.bengkel.inventory.desktop.ui.component.StockChip;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
@@ -114,10 +116,15 @@ public class PurchasePanel extends BasePagePanel {
     private String sortField = "tanggal";
     private boolean ascending = false;
     private int requestSequence;
+    private static final String AUTO_NUMBER = "Dibuat otomatis setelah disimpan";
+    private final JLabel transactionNumber = new JLabel(AUTO_NUMBER);
+    private final StockChip stockChip = new StockChip();
+    private boolean savedFeedback;
     private boolean saving;
     private Runnable onCloseForm = () -> { };
     private boolean timeoutUncertain;
     private Long pendingProductId;
+    private String pendingSupplier;
     private boolean updatingSupplierFilter;
     private int formVersion;
     private boolean draftActive;
@@ -252,6 +259,7 @@ public class PurchasePanel extends BasePagePanel {
             @Override public void changedUpdate(javax.swing.event.DocumentEvent event) { updatePriceNotice(); }
         });
         product.addActionListener(event -> updateSelectedProductPrice());
+        PillButton.style(addItemButton, "soft");
         addItemButton.addActionListener(event -> addSelectedProduct());
         quantity.addActionListener(event -> addSelectedProduct());
         purchasePrice.textField().addActionListener(event -> addSelectedProduct());
@@ -296,7 +304,11 @@ public class PurchasePanel extends BasePagePanel {
         title.setForeground(UiColors.TEXT_PRIMARY);
         JButton back = new JButton("Kembali ke daftar");
         back.addActionListener(event -> closeForm());
-        heading.add(title, BorderLayout.WEST);
+        JPanel formTitle = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.SM), 0));
+        formTitle.setOpaque(false);
+        formTitle.add(title);
+        formTitle.add(new Badge("Shortcut F3", UiColors.INFO_BG, UiColors.INFO));
+        heading.add(formTitle, BorderLayout.WEST);
         heading.add(back, BorderLayout.EAST);
         page.add(heading, BorderLayout.NORTH);
 
@@ -308,10 +320,9 @@ public class PurchasePanel extends BasePagePanel {
         GridBagConstraints c = constraints();
         addField(meta, c, 0, 0, "Supplier *", supplier);
         addField(meta, c, 1, 0, "Tanggal *", purchaseDate);
-        JLabel autoNumber = new JLabel("Dibuat otomatis setelah disimpan");
-        autoNumber.setFont(UiTypography.BODY);
-        autoNumber.setForeground(UiColors.TEXT_SECONDARY);
-        addField(meta, c, 0, 1, "No. Transaksi", autoNumber);
+        transactionNumber.setFont(UiTypography.BODY);
+        transactionNumber.setForeground(UiColors.TEXT_SECONDARY);
+        addField(meta, c, 0, 1, "No. Transaksi", transactionNumber);
         body.add(meta);
         body.add(Box.createVerticalStrut(UiSpacing.SM));
 
@@ -335,12 +346,13 @@ public class PurchasePanel extends BasePagePanel {
         priceNotice.setFont(UiTypography.SMALL);
         priceNotice.setForeground(UiColors.LOW_STOCK);
         itemEntry.add(priceNotice, c);
+        c.gridy++; itemEntry.add(stockChip, c);
         body.add(itemEntry);
         body.add(Box.createVerticalStrut(UiSpacing.SM));
 
         JPanel details = cardPanel();
         details.setLayout(new BorderLayout(UiSpacing.SM, UiSpacing.SM));
-        JLabel detailsTitle = new JLabel("Daftar Barang");
+        JLabel detailsTitle = new JLabel("Daftar Barang Masuk");
         detailsTitle.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         details.add(detailsTitle, BorderLayout.NORTH);
         JScrollPane itemScroll = new JScrollPane(itemsTable);
@@ -363,8 +375,8 @@ public class PurchasePanel extends BasePagePanel {
         summaryC.gridy = 1;
         summaryC.weightx = 0;
         summaryC.insets = new Insets(0, UiSpacing.MD, 0, 0);
-        totalLabel.setFont(UiTypography.SECTION_TITLE.deriveFont(22f));
-        totalLabel.setForeground(UiColors.TEXT_PRIMARY);
+        totalLabel.setFont(UiTypography.TOTAL);
+        totalLabel.setForeground(UiColors.PRIMARY);
         summary.add(totalLabel, summaryC);
         summaryC.gridx = 0;
         summaryC.gridy = 2;
@@ -450,10 +462,17 @@ public class PurchasePanel extends BasePagePanel {
             } finally {
                 updatingSupplierFilter = false;
             }
+            SupplierOption previous = (SupplierOption) supplier.getSelectedItem();
             supplier.removeAllItems();
             supplier.addItem(null);
             suppliers.forEach(value -> supplier.addItem(new SupplierOption(value.id(), value.namaSupplier())));
+            if (previous != null) {
+                for (int index = 1; index < supplier.getItemCount(); index++) {
+                    if (previous.id().equals(supplier.getItemAt(index).id())) supplier.setSelectedIndex(index);
+                }
+            }
             suppliersStale = false;
+            selectLastSupplier();
         }, throwable -> Toast.show(getRootPane().getLayeredPane(), "Daftar supplier gagal dimuat.", Toast.Type.WARNING), () -> { }).execute();
     }
 
@@ -478,7 +497,7 @@ public class PurchasePanel extends BasePagePanel {
                 result.stream().filter(value -> value.id().equals(pendingProductId)).findFirst().ifPresent(value -> {
                     product.setSelectedItem(value);
                     purchasePrice.setValue(value.hargaBeli());
-                    itemsModel.add(value, 1, value.hargaBeli());
+                    quantity.requestFocusInWindow();
                 });
                 pendingProductId = null;
             }
@@ -491,9 +510,14 @@ public class PurchasePanel extends BasePagePanel {
         draftActive = true;
         formOpen = true;
         pendingProductId = initialProduct == null ? null : initialProduct.id();
+        pendingSupplier = initialProduct == null ? null : initialProduct.namaSupplierTerakhir();
+        resetSavedFeedback();
+        product.setSelectedItem(null);
+        quantity.setText(initialProduct == null ? "1" : "");
         createButton.setText("Pembelian Baru");
         loadProducts();
         if (supplier.getItemCount() > 0) supplier.setSelectedIndex(0);
+        selectLastSupplier();
         purchaseDate.setDate(LocalDate.now());
         itemsModel.clear();
         setFormEnabled(true);
@@ -505,7 +529,21 @@ public class PurchasePanel extends BasePagePanel {
             product.setSelectedItem(initialProduct);
             purchasePrice.setValue(initialProduct.hargaBeli());
         }
-        product.requestFocusInWindow();
+        if (initialProduct != null) quantity.requestFocusInWindow();
+        else product.requestFocusInWindow();
+    }
+
+    private void selectLastSupplier() {
+        if (pendingSupplier == null || suppliersStale || !formOpen) return;
+        if (supplier.getSelectedItem() == null) {
+            for (int index = 1; index < supplier.getItemCount(); index++) {
+                if (pendingSupplier.equalsIgnoreCase(supplier.getItemAt(index).label())) {
+                    supplier.setSelectedIndex(index);
+                    break;
+                }
+            }
+        }
+        pendingSupplier = null;
     }
 
     public void setOnCloseForm(Runnable onCloseForm) {
@@ -528,13 +566,18 @@ public class PurchasePanel extends BasePagePanel {
 
     @Override protected void refreshData() {
         if (suppliersStale) loadSuppliers();
-        if (formOpen && productsStale) loadProducts();
+        if (formOpen && productsStale && !saving) loadProducts();
         if (!formOpen) load(page);
     }
 
     private void updateSelectedProductPrice() {
         ProductDto selected = selectedProduct();
-        if (selected == null) return;
+        if (!savedFeedback) stockChip.showStock(selected, selected == null ? 0 : selected.stok(), true);
+        if (selected == null) {
+            purchasePrice.setValue(BigDecimal.ZERO);
+            updatePriceNotice();
+            return;
+        }
         purchasePrice.setValue(selected.hargaBeli());
         updatePriceNotice();
     }
@@ -573,7 +616,7 @@ public class PurchasePanel extends BasePagePanel {
             price = purchasePrice.getValue();
             if (amount <= 0 || price.signum() < 0) throw new NumberFormatException();
         } catch (NumberFormatException exception) {
-            Toast.show(getRootPane().getLayeredPane(), "Jumlah harus lebih dari 0 dan harga tidak boleh negatif.", Toast.Type.WARNING);
+            priceNotice.setText("Jumlah harus lebih dari 0 dan harga tidak boleh negatif.");
             quantity.requestFocusInWindow();
             return;
         }
@@ -587,6 +630,14 @@ public class PurchasePanel extends BasePagePanel {
         quantity.setText("1");
         itemsTable.revalidate();
         product.requestFocusInWindow();
+    }
+
+    private void resetSavedFeedback() {
+        savedFeedback = false;
+        transactionNumber.setText(AUTO_NUMBER);
+        transactionNumber.setForeground(UiColors.TEXT_SECONDARY);
+        PillButton.style(saveButton, "primary");
+        saveButton.setText("Simpan Pembelian");
     }
 
     private void closeForm() {
@@ -609,7 +660,7 @@ public class PurchasePanel extends BasePagePanel {
     }
 
     private void savePurchase() {
-        if (saving) return;
+        if (saving || !formOpen) return;
         if (supplier.getSelectedItem() == null) {
             Toast.show(getRootPane().getLayeredPane(), "Pilih supplier terlebih dahulu.", Toast.Type.WARNING);
             supplier.requestFocusInWindow();
@@ -636,16 +687,39 @@ public class PurchasePanel extends BasePagePanel {
         setFormEnabled(false);
         saving = true;
         saveButton.setText("Menyimpan…");
+        ProductDto selectedAtSave = product.getSelectedProduct();
+        PurchaseItemRequest changed = selectedAtSave == null ? null : request.items().stream()
+                .filter(item -> selectedAtSave.id().equals(item.productId())).findFirst().orElse(null);
         new SwingTask<>(() -> purchaseApi.create(request), result -> {
-            itemsModel.clear();
+            savedFeedback = true;
             draftActive = false;
-            formOpen = false;
-            pageLayout.show(pages, LIST);
+            transactionNumber.setText(result.nomorTransaksi() + " (Tersimpan)");
+            transactionNumber.setForeground(UiColors.SUCCESS);
+            PillButton.style(saveButton, "success");
+            saveButton.setText("✓ Tersimpan");
             AppEventBus.publish(AppEventBus.Kind.STOCK);
             AppEventBus.publish(AppEventBus.Kind.PURCHASE);
             Toast.show(getRootPane().getLayeredPane(), "Pembelian " + result.nomorTransaksi()
-                    + " tersimpan · " + MoneyFormatter.format(result.total()), Toast.Type.SUCCESS);
-            onCloseForm.run();
+                    + " tersimpan! Stok gudang bertambah.", Toast.Type.SUCCESS);
+            if (changed != null) {
+                new SwingTask<>(() -> productApi.findById(changed.productId()), latest -> {
+                    if (savedFeedback) stockChip.showSaved(latest, changed.jumlah(), true);
+                }, error -> {
+                    if (savedFeedback) stockChip.showStock(null, 0, true);
+                }, () -> { }).execute();
+            }
+            javax.swing.Timer ready = new javax.swing.Timer(2000, event -> {
+                resetSavedFeedback();
+                itemsModel.clear();
+                product.setSelectedItem(null);
+                quantity.setText("1");
+                saving = false;
+                setFormEnabled(true);
+                if (productsStale) loadProducts();
+                product.requestFocusInWindow();
+            });
+            ready.setRepeats(false);
+            ready.start();
         }, throwable -> {
             if (throwable instanceof ApiException exception && "TIMEOUT".equals(exception.code())) {
                 javax.swing.JOptionPane.showMessageDialog(this,
@@ -663,6 +737,7 @@ public class PurchasePanel extends BasePagePanel {
                 Toast.show(getRootPane().getLayeredPane(), message, Toast.Type.ERROR);
             }
         }, () -> {
+            if (savedFeedback) return;
             saving = false;
             saveButton.setText("Simpan Pembelian");
             setFormEnabled(true);

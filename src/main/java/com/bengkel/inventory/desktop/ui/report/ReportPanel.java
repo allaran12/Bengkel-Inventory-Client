@@ -108,6 +108,7 @@ public class ReportPanel extends BasePagePanel {
         private final JButton next = new JButton("Berikutnya");
         private final ReportTableModel model = new ReportTableModel();
         private final JButton show = new JButton("Tampilkan");
+        private final JButton export = new JButton("Ekspor CSV");
         private int page;
         private int pagesTotal;
         private String sort;
@@ -128,7 +129,7 @@ public class ReportPanel extends BasePagePanel {
             PillButton.small(previous, "secondary");
             PillButton.small(next, "secondary");
             show.addActionListener(e -> { page=0; load(); }); filters.add(show);
-            JButton export = new JButton("Ekspor CSV"); export.addActionListener(e -> export()); filters.add(export);
+            PillButton.style(export, "primary"); export.addActionListener(e -> export()); filters.add(export);
             JTable table = new JTable(model); TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
             DefaultTableCellRenderer moneyRenderer = new TableStyle.CellRenderer() {
                 @Override protected void setValue(Object value) {
@@ -200,9 +201,25 @@ public class ReportPanel extends BasePagePanel {
             if(chooser.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
             Path file=chooser.getSelectedFile().toPath(); if(!file.getFileName().toString().toLowerCase().endsWith(".csv"))file=file.resolveSibling(file.getFileName()+".csv");
             Path target=file;
+            export.setEnabled(false);
             new SwingTask<>(()->{String csv=api.exportCsv(kind,from,to,productId,categoryId,supplierId,stockFilter);Files.writeString(target,csv,StandardCharsets.UTF_8);return target;},
-                    saved->JOptionPane.showMessageDialog(this,"CSV tersimpan: "+saved,"Ekspor selesai",JOptionPane.INFORMATION_MESSAGE),
-                    error->JOptionPane.showMessageDialog(this,PlainText.label(error.getMessage()),"Ekspor gagal",JOptionPane.ERROR_MESSAGE),()->{}).execute();
+                    saved -> {
+                        export.setText("CSV Diekspor ✓");
+                        PillButton.style(export, "success");
+                        com.bengkel.inventory.desktop.ui.component.Toast.show(getRootPane().getLayeredPane(),
+                                "File CSV tersimpan! Siap dibuka di Excel untuk rekap bulanan pemilik.",
+                                com.bengkel.inventory.desktop.ui.component.Toast.Type.SUCCESS);
+                        javax.swing.Timer reset = new javax.swing.Timer(2000, event -> {
+                            export.setText("Ekspor CSV");
+                            PillButton.style(export, "primary");
+                            export.setEnabled(true);
+                        });
+                        reset.setRepeats(false);
+                        reset.start();
+                    }, error -> {
+                        export.setEnabled(true);
+                        JOptionPane.showMessageDialog(this, PlainText.label(error.getMessage()), "Ekspor gagal", JOptionPane.ERROR_MESSAGE);
+                    }, () -> { }).execute();
         }
     }
 

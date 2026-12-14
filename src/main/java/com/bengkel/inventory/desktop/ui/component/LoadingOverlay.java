@@ -8,7 +8,6 @@ import java.awt.FlowLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 
 public class LoadingOverlay extends JPanel {
 
@@ -18,10 +17,14 @@ public class LoadingOverlay extends JPanel {
         JLabel label = new JLabel(message);
         label.setFont(UiTypography.BODY);
         label.setForeground(UiColors.TEXT_SECONDARY);
-        JProgressBar progress = new JProgressBar();
-        progress.setIndeterminate(true);
-        progress.setPreferredSize(new java.awt.Dimension(120, 12));
-        progress.setForeground(UiColors.PRIMARY);
+        var spinner = new MotionSpinner();
+        JLabel progress = new JLabel(spinner);
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) spinner.start(progress);
+                else spinner.stop();
+            }
+        });
         RoundedPanel content = new RoundedPanel();
         content.setShadow(false);
         content.setLayout(new BorderLayout(UiSpacing.MD, 0));
