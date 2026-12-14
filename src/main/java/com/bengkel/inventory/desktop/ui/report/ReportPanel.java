@@ -8,6 +8,10 @@ import com.bengkel.inventory.desktop.api.CategoryApi;
 import com.bengkel.inventory.desktop.api.SupplierApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.PlainText;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.PageDto;
 import com.bengkel.inventory.desktop.dto.ProductDto;
@@ -16,6 +20,10 @@ import com.bengkel.inventory.desktop.dto.SupplierDto;
 import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
 import com.bengkel.inventory.desktop.util.MoneyFormatter;
+import com.bengkel.inventory.desktop.util.DateFormatter;
+import com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import com.bengkel.inventory.desktop.util.SwingTask;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.awt.BorderLayout;
@@ -112,20 +120,36 @@ public class ReportPanel extends BasePagePanel {
             };
             sort=kind==Kind.STOCK?"namaBarang,asc":"tanggal,desc";
             setOpaque(false);
-            JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0)); filters.setOpaque(false);
+            JPanel filters = new JPanel(new WrappingFlowLayout()); filters.setOpaque(false);
             filters.add(new JLabel("Periode")); filters.add(start); filters.add(new JLabel("s.d.")); filters.add(end);
             filters.add(product); filters.add(category); filters.add(supplier);
             if (kind == Kind.STOCK) { stockStatus.setSelectedIndex(0); filters.add(stockStatus); }
+            PillButton.style(show, "primary");
+            PillButton.small(previous, "secondary");
+            PillButton.small(next, "secondary");
             show.addActionListener(e -> { page=0; load(); }); filters.add(show);
             JButton export = new JButton("Ekspor CSV"); export.addActionListener(e -> export()); filters.add(export);
-            JTable table = new JTable(model); com.bengkel.inventory.desktop.ui.component.TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
-            DefaultTableCellRenderer moneyRenderer = new DefaultTableCellRenderer() {
+            JTable table = new JTable(model); TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
+            DefaultTableCellRenderer moneyRenderer = new TableStyle.CellRenderer() {
                 @Override protected void setValue(Object value) {
                     setText(value instanceof BigDecimal amount ? MoneyFormatter.format(amount) : "—");
                 }
             };
-            moneyRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
             table.setDefaultRenderer(BigDecimal.class, moneyRenderer);
+            model.addTableModelListener(event -> javax.swing.SwingUtilities.invokeLater(() -> {
+                for (int column = 0; column < model.getColumnCount(); column++) {
+                    var view = table.getColumnModel().getColumn(column);
+                    String key = model.getKeyAt(column);
+                    if ("stockStatus".equals(key) || "status".equals(key)) {
+                        view.setCellRenderer(new BadgeCellRenderer());
+                        TableStyle.align(table, column, javax.swing.SwingConstants.CENTER);
+                        view.setMinWidth(com.formdev.flatlaf.util.UIScale.scale(106));
+                    } else if (List.of("stok", "stokMinimum", "jumlahBarang").contains(key)) {
+                        TableStyle.align(table, column, javax.swing.SwingConstants.RIGHT);
+                        view.setMinWidth(com.formdev.flatlaf.util.UIScale.scale(105));
+                    }
+                }
+            }));
             table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter(){
                 @Override public void mouseClicked(java.awt.event.MouseEvent event){int column=table.getColumnModel().getColumnIndexAtX(event.getX());if(column<0||column>=model.getColumnCount())return;String key=model.getKeyAt(table.convertColumnIndexToModel(column));if(key==null)return;String current=sort.substring(sort.indexOf(',')+1);sort=key+","+(current.equalsIgnoreCase("asc")?"desc":"asc");page=0;load();}
             });
@@ -133,7 +157,7 @@ public class ReportPanel extends BasePagePanel {
             previous.addActionListener(e -> { if(page>0){page--;load();} });
             next.addActionListener(e -> { if(page+1<pagesTotal){page++;load();} });
             footer.add(pageInfo); footer.add(previous); footer.add(next);
-            add(filters,BorderLayout.NORTH); add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(new JScrollPane(table)),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
+            add(filters,BorderLayout.NORTH); add(TableStyle.surface(new JScrollPane(table)),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
         }
         void load() {
             if (!validDates()) return;
@@ -144,7 +168,7 @@ public class ReportPanel extends BasePagePanel {
             show.setEnabled(false);
             String requestedSort=sort;
             new SwingTask<>(()->api.find(kind,from,to,productId,categoryId,supplierId,requestedPage,20,stockFilter,requestedSort),
-                    this::loaded,error->{show.setEnabled(true);JOptionPane.showMessageDialog(this,error.getMessage(),"Laporan gagal dimuat",JOptionPane.ERROR_MESSAGE);},
+                    this::loaded,error->{show.setEnabled(true);JOptionPane.showMessageDialog(this,PlainText.label(error.getMessage()),"Laporan gagal dimuat",JOptionPane.ERROR_MESSAGE);},
                     ()->show.setEnabled(true)).execute();
         }
         void loaded(PageDto<JsonNode> result) {
@@ -178,11 +202,13 @@ public class ReportPanel extends BasePagePanel {
             Path target=file;
             new SwingTask<>(()->{String csv=api.exportCsv(kind,from,to,productId,categoryId,supplierId,stockFilter);Files.writeString(target,csv,StandardCharsets.UTF_8);return target;},
                     saved->JOptionPane.showMessageDialog(this,"CSV tersimpan: "+saved,"Ekspor selesai",JOptionPane.INFORMATION_MESSAGE),
-                    error->JOptionPane.showMessageDialog(this,error.getMessage(),"Ekspor gagal",JOptionPane.ERROR_MESSAGE),()->{}).execute();
+                    error->JOptionPane.showMessageDialog(this,PlainText.label(error.getMessage()),"Ekspor gagal",JOptionPane.ERROR_MESSAGE),()->{}).execute();
         }
     }
 
     private static final class FilterRenderer extends DefaultListCellRenderer {
+        private FilterRenderer() { PlainText.disableMarkup(this); }
+
         @Override public java.awt.Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
             super.getListCellRendererComponent(list,value,index,selected,focus); setText(value instanceof FilterOption option?option.label():""); return this;
         }
@@ -194,7 +220,30 @@ public class ReportPanel extends BasePagePanel {
         @Override public int getRowCount(){return rows.size();}
         @Override public int getColumnCount(){return columns.size();}
         String getKeyAt(int column){return columns.get(column);}
-        @Override public String getColumnName(int column){String key=columns.get(column);return switch(key){case "nomorTransaksi"->"No. Transaksi";case "namaBarang"->"Barang";case "namaKategori"->"Kategori";case "namaSupplier"->"Supplier";case "jumlahBarang"->"Jumlah";case "totalModal"->"Modal";case "totalKeuntungan"->"Keuntungan";case "hargaLama"->"Harga Lama";case "hargaBaru"->"Harga Baru";case "stockStatus"->"Status Stok";case "stokMinimum"->"Stok Minimum";case "tipeHarga"->"Jenis Harga";case "tanggal"->"Tanggal";default->Character.toUpperCase(key.charAt(0))+key.substring(1);};}
+        @Override public String getColumnName(int column) {
+            String key = getKeyAt(column);
+            return switch (key) {
+                case "id" -> "ID";
+                case "productId" -> "ID Barang";
+                case "kodeBarang" -> "Kode Barang";
+                case "nomorTransaksi" -> "No. Transaksi";
+                case "namaBarang" -> "Barang";
+                case "namaKategori" -> "Kategori";
+                case "namaSupplier" -> "Supplier";
+                case "jumlahBarang" -> "Jumlah";
+                case "totalModal" -> "Modal";
+                case "totalKeuntungan" -> "Keuntungan";
+                case "hargaBeli" -> "Harga Beli";
+                case "hargaJual" -> "Harga Jual";
+                case "hargaLama" -> "Harga Lama";
+                case "hargaBaru" -> "Harga Baru";
+                case "stockStatus" -> "Status Stok";
+                case "stokMinimum" -> "Stok Minimum";
+                case "tipeHarga" -> "Jenis Harga";
+                case "username" -> "Oleh";
+                default -> Character.toUpperCase(key.charAt(0)) + key.substring(1);
+            };
+        }
         @Override public Class<?> getColumnClass(int column) {
             return switch (getKeyAt(column)) {
                 case "hargaBeli", "hargaJual", "hargaLama", "hargaBaru",
@@ -208,7 +257,31 @@ public class ReportPanel extends BasePagePanel {
             if (value == null || value.isNull()) return "—";
             if (getColumnClass(column) == BigDecimal.class && value.isNumber()) return value.decimalValue();
             String text = value.isTextual() ? value.asText() : value.toString();
-            return text.replace('T', ' ');
+            return switch (getKeyAt(column)) {
+                case "tanggal" -> formatDate(text);
+                case "stockStatus" -> switch (text) {
+                    case "SAFE" -> "Aman";
+                    case "LOW" -> "Stok Rendah";
+                    case "OUT" -> "Habis";
+                    default -> text;
+                };
+                case "status" -> switch (text) {
+                    case "ACTIVE" -> "Aktif";
+                    case "INACTIVE" -> "Nonaktif";
+                    case "COMPLETED" -> "Selesai";
+                    case "CANCELLED" -> "Dibatalkan";
+                    default -> text;
+                };
+                default -> text;
+            };
+        }
+
+        private static String formatDate(String value) {
+            try {
+                return DateFormatter.format(LocalDateTime.parse(value));
+            } catch (DateTimeParseException exception) {
+                return value;
+            }
         }
     }
 }

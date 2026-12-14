@@ -6,6 +6,10 @@ import com.bengkel.inventory.desktop.api.ProductApi;
 import com.bengkel.inventory.desktop.api.SupplierApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.CategoryDto;
 import com.bengkel.inventory.desktop.dto.PageDto;
@@ -64,7 +68,6 @@ import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellEditor;
 
 public class ProductListPanel extends BasePagePanel {
@@ -104,6 +107,7 @@ public class ProductListPanel extends BasePagePanel {
     private boolean ascending = true;
     private int requestSequence;
     private boolean updatingFilters;
+    private final boolean canEdit;
 
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi) {
         this(productApi, categoryApi, supplierApi, null);
@@ -116,7 +120,14 @@ public class ProductListPanel extends BasePagePanel {
 
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
             Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements) {
+        this(productApi, categoryApi, supplierApi, onPurchase, onAdjustment, onMovements, true);
+    }
+
+    public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
+            Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements,
+            boolean canEdit) {
         super("Data Barang", "Kelola barang, harga, dan stok minimum.");
+        this.canEdit = canEdit;
         this.productApi = productApi;
         this.categoryApi = categoryApi;
         this.supplierApi = supplierApi;
@@ -124,8 +135,9 @@ public class ProductListPanel extends BasePagePanel {
         this.onAdjustment = onAdjustment;
         this.onMovements = onMovements;
         emptyState = new EmptyStatePanel("Barang belum ditemukan",
-                "Coba ubah kata pencarian atau filter, atau tambahkan barang baru.",
-                "Tambah Barang", () -> editProduct(null));
+                canEdit ? "Coba ubah kata pencarian atau filter, atau tambahkan barang baru."
+                        : "Coba ubah kata pencarian atau filter.",
+                canEdit ? "Tambah Barang" : null, () -> editProduct(null));
         errorState = new JPanel(new BorderLayout());
         searchTimer = new Timer(350, event -> load(0));
         searchTimer.setRepeats(false);
@@ -136,7 +148,7 @@ public class ProductListPanel extends BasePagePanel {
     @Override public void onPageShown() {
         consumeDataStale();
         load(page);
-        loadFilterOptions();
+        if (canEdit) loadFilterOptions();
     }
 
     @Override protected boolean isAffected(AppEventBus.DataChanged event) { return true; }
@@ -146,7 +158,7 @@ public class ProductListPanel extends BasePagePanel {
         addButton.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         addButton.getAccessibleContext().setAccessibleName("Tambah barang baru");
         addButton.addActionListener(event -> editProduct(null));
-        setHeaderAction(addButton);
+        if (canEdit) setHeaderAction(addButton);
 
         searchField.setToolTipText("Cari kode atau nama barang");
         searchField.getAccessibleContext().setAccessibleName("Cari kode atau nama barang");
@@ -175,21 +187,24 @@ public class ProductListPanel extends BasePagePanel {
         JButton reset = new JButton("Reset");
         reset.setToolTipText("Bersihkan semua filter");
         reset.addActionListener(event -> resetFilters());
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, UiSpacing.SM, 0));
+        JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(searchField);
-        filters.add(categoryFilter);
-        filters.add(supplierFilter);
+        if (canEdit) {
+            filters.add(categoryFilter);
+            filters.add(supplierFilter);
+        }
         filters.add(stockFilter);
         filters.add(statusFilter);
         filters.add(reset);
         setFilter(filters);
 
-        table.setRowHeight(44);
+
+        TableStyle.apply(table);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.setFont(UiTypography.BODY);
-        table.getTableHeader().setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
+        table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
@@ -210,18 +225,25 @@ public class ProductListPanel extends BasePagePanel {
             UiSpacing.PRODUCT_STOCK_COLUMN_WIDTH, UiSpacing.PRODUCT_MINIMUM_COLUMN_WIDTH,
             UiSpacing.PRODUCT_STATUS_COLUMN_WIDTH, UiSpacing.PRODUCT_ACTION_COLUMN_WIDTH};
         for (int column = 0; column < widths.length; column++) {
-            table.getColumnModel().getColumn(column).setPreferredWidth(widths[column]);
+            table.getColumnModel().getColumn(column).setPreferredWidth(UIScale.scale(widths[column]));
         }
+        for (int column = 4; column <= 7; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
+        TableStyle.align(table, 8, SwingConstants.CENTER);
+        table.getColumnModel().getColumn(0).setMinWidth(UIScale.scale(96));
+        table.getColumnModel().getColumn(7).setMinWidth(UIScale.scale(79));
+        table.getColumnModel().getColumn(8).setMinWidth(UIScale.scale(101));
+        table.getColumnModel().getColumn(9).setMinWidth(UIScale.scale(90));
         table.getColumnModel().getColumn(8).setCellRenderer(new StockBadgeRenderer());
         table.getColumnModel().getColumn(9).setCellRenderer(new ActionRenderer());
         table.getColumnModel().getColumn(9).setCellEditor(new ActionEditor());
+        if (!canEdit) table.removeColumn(table.getColumnModel().getColumn(9));
         ProductCellRenderer cellRenderer = new ProductCellRenderer();
         for (int column : new int[]{0, 1, 2, 3, 4, 5, 6, 7}) {
             table.getColumnModel().getColumn(column).setCellRenderer(cellRenderer);
         }
         tableScroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat barang…"), "loading");
-        states.add(com.bengkel.inventory.desktop.ui.component.TableStyle.surface(tableScroll), "table");
+        states.add(TableStyle.surface(tableScroll), "table");
         states.add(emptyState, "empty");
         states.add(errorState, "error");
         setContent(states);
@@ -359,6 +381,7 @@ public class ProductListPanel extends BasePagePanel {
     }
 
     private void editProduct(ProductDto product) {
+        if (!canEdit) return;
         new ProductFormDialog(product, () -> {
             AppEventBus.publish(AppEventBus.Kind.PRODUCT);
             Toast.show(getRootPane().getLayeredPane(),
@@ -462,6 +485,7 @@ public class ProductListPanel extends BasePagePanel {
 
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
             actions.setOpaque(false);
+            PillButton.style(save, "primary");
             JButton cancel = new JButton("Batal");
             cancel.addActionListener(event -> dispose());
             save.setEnabled(false);
@@ -641,8 +665,10 @@ public class ProductListPanel extends BasePagePanel {
         private final JButton more = new JButton("⋯");
 
         private ActionRenderer() {
-            super(new FlowLayout(FlowLayout.CENTER, UiSpacing.XS, 0));
+            super(new FlowLayout(FlowLayout.CENTER, UIScale.scale(UiSpacing.XS), UIScale.scale(UiSpacing.XS)));
             setOpaque(true);
+            PillButton.small(edit, "outline");
+            PillButton.small(more, "outline");
             more.setToolTipText("Aksi lain");
             add(edit);
             add(more);
@@ -658,12 +684,14 @@ public class ProductListPanel extends BasePagePanel {
     }
 
     private final class ActionEditor extends AbstractCellEditor implements TableCellEditor {
-        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, UiSpacing.XS, 0));
+        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, UIScale.scale(UiSpacing.XS), UIScale.scale(UiSpacing.XS)));
         private final JButton edit = new JButton("Ubah");
         private final JButton more = new JButton("⋯");
         private ProductDto product;
 
         private ActionEditor() {
+            PillButton.small(edit, "outline");
+            PillButton.small(more, "outline");
             panel.add(edit);
             panel.add(more);
             edit.addActionListener(event -> {
@@ -720,7 +748,7 @@ public class ProductListPanel extends BasePagePanel {
         return table.getBackground();
     }
 
-    private final class ProductCellRenderer extends DefaultTableCellRenderer {
+    private final class ProductCellRenderer extends TableStyle.CellRenderer {
         private ProductCellRenderer() {
             setHorizontalAlignment(SwingConstants.LEADING);
         }
@@ -758,6 +786,7 @@ public class ProductListPanel extends BasePagePanel {
                 }
                 default -> { }
             }
+            setToolTipText(TableStyle.tooltip(source, this, column));
             return this;
         }
     }

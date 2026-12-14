@@ -29,6 +29,8 @@ public class PaginationBar extends JPanel {
         setOpaque(false);
         summary.setFont(UiTypography.SMALL);
         pageInfo.setFont(UiTypography.SMALL);
+        PillButton.small(previous, "secondary");
+        PillButton.small(next, "secondary");
         pageSize.setSelectedItem(size);
         previous.addActionListener(event -> changePage(currentPage - 1));
         next.addActionListener(event -> changePage(currentPage + 1));

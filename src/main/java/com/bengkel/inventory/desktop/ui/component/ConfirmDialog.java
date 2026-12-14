@@ -2,6 +2,9 @@ package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
+import com.bengkel.inventory.desktop.config.UiMetrics;
+import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
@@ -42,9 +45,11 @@ public final class ConfirmDialog {
         Frame owner = javax.swing.JOptionPane.getFrameForComponent(parent);
         JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        JPanel content = new JPanel(new BorderLayout(UiSpacing.MD, UiSpacing.LG));
-        content.setBackground(UiColors.BG_SURFACE);
-        content.setBorder(BorderFactory.createEmptyBorder(UiSpacing.LG, UiSpacing.LG, UiSpacing.LG, UiSpacing.LG));
+        RoundedPanel content = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.DIALOG_RADIUS);
+        content.setShadow(false);
+        content.setLayout(new BorderLayout(UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.LG)));
+        int padding = UIScale.scale(UiSpacing.LG);
+        content.setBorder(BorderFactory.createEmptyBorder(padding, padding, padding, padding));
         JLabel message = new JLabel("<html><div style='width:380px'>" + escape(detail) + "</div></html>");
         message.setFont(UiTypography.BODY);
         message.setForeground(UiColors.TEXT_SECONDARY);
@@ -54,6 +59,7 @@ public final class ConfirmDialog {
         JButton cancel = new JButton("Batal");
         JButton confirm = new JButton(confirmLabel);
         JTextField input = new JTextField();
+        input.putClientProperty(FlatClientProperties.STYLE, "arc:" + UiMetrics.FORM_RADIUS);
         if (requiredText != null) {
             JPanel prompt = new JPanel(new BorderLayout(0, UiSpacing.SM));
             prompt.setOpaque(false);
@@ -74,10 +80,7 @@ public final class ConfirmDialog {
                 private void update() { confirm.setEnabled(requiredText.equals(input.getText())); }
             });
         }
-        if (danger) {
-            confirm.setBackground(UiColors.DANGER);
-            confirm.setForeground(java.awt.Color.WHITE);
-        }
+        PillButton.style(confirm, danger ? "danger" : "primary");
         confirm.addActionListener(event -> {
             confirmed[0] = true;
             dialog.dispose();

@@ -21,10 +21,11 @@ public class LoadingOverlay extends JPanel {
         JProgressBar progress = new JProgressBar();
         progress.setIndeterminate(true);
         progress.setPreferredSize(new java.awt.Dimension(120, 12));
-        JPanel content = new JPanel(new BorderLayout(UiSpacing.MD, 0));
-        content.setBackground(UiColors.BG_SURFACE);
-        content.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiColors.BORDER),
-                BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.MD, UiSpacing.SM, UiSpacing.MD)));
+        progress.setForeground(UiColors.PRIMARY);
+        RoundedPanel content = new RoundedPanel();
+        content.setShadow(false);
+        content.setLayout(new BorderLayout(UiSpacing.MD, 0));
+        content.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.MD, UiSpacing.SM, UiSpacing.MD));
         content.add(progress, BorderLayout.WEST);
         content.add(label, BorderLayout.CENTER);
         add(content);
