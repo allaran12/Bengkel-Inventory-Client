@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
 
 final class SoftShadow {
     private static final int[] OFFSETS = {2, 6, 14};
-    private static final int[] ALPHAS = {15, 13, 10};
+    private static final int[] ALPHAS = {8, 5, 3};
     private static final int BLUR_STEPS = 8;
     private BufferedImage cache;
     private int cachedRadius;

@@ -30,6 +30,8 @@ public class SwingTask<T> extends SwingWorker<T, Void> {
     protected void done() {
         try {
             onSuccess.accept(get());
+        } catch (java.util.concurrent.CancellationException cancelled) {
+            return;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             reportError(exception);

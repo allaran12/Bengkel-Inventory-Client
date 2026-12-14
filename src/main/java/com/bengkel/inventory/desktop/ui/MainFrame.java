@@ -28,6 +28,7 @@ import com.bengkel.inventory.desktop.ui.component.Toast;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.SidebarNavButton;
+import com.bengkel.inventory.desktop.ui.component.SlidingIndicator;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.formdev.flatlaf.util.UIScale;
@@ -87,11 +88,26 @@ public class MainFrame extends JFrame {
     private final AuthApi.LoginData login;
     private final Consumer<Void> onLogout;
     private final CardLayout cardLayout = new CardLayout();
-    private final JPanel cards = new JPanel(cardLayout);
+    private float pageProgress = 1;
+    private Animation pageMotion;
+    private final JPanel cards = new JPanel(cardLayout) {
+        @Override protected void paintChildren(Graphics graphics) {
+            if (pageProgress >= 1) {
+                super.paintChildren(graphics);
+                return;
+            }
+            Graphics2D copy = (Graphics2D) graphics.create();
+            copy.setComposite(java.awt.AlphaComposite.SrcOver.derive(pageProgress));
+            copy.translate(0, Math.round(UIScale.scale(UiSpacing.SM) * (1 - pageProgress)));
+            super.paintChildren(copy);
+            copy.dispose();
+        }
+    };
     private final JLabel pageTitle = new JLabel();
     private final JLabel pageSubtitle = new JLabel();
     private final JLabel connectivity = new JLabel("Terhubung");
     private final ButtonGroup navigation = new ButtonGroup();
+    private SlidingIndicator sidebarSelection;
     private final JPanel shell = new JPanel(new BorderLayout());
     private final RoundedPanel connection = new RoundedPanel(UiColors.BG_APP, UiMetrics.PILL_RADIUS);
     private final JLayeredPane overlay = new JLayeredPane();
@@ -177,7 +193,8 @@ public class MainFrame extends JFrame {
                                 openPurchase(product);
                             }, "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : this::openStockAdjustment,
                             "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : this::openStockMovements,
-                            !"OPERATOR".equalsIgnoreCase(login.namaRole()));
+                            !"OPERATOR".equalsIgnoreCase(login.namaRole()),
+                            () -> showPage("Kategori"), () -> showPage("Supplier"));
                     default -> createPlaceholder(item.page());
                 };
                 pagePanels.put(item.page(), panel);
@@ -206,13 +223,22 @@ public class MainFrame extends JFrame {
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_F3, 0), "new-purchase");
         getRootPane().getActionMap().put("new-purchase", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) {
-                if (!dimmer.isVisible()) openPurchase(null);
+                if (!loggingOut && !dimmer.isVisible()) openPurchase(null);
             }
         });
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "new-sale");
         getRootPane().getActionMap().put("new-sale", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) {
-                if (!dimmer.isVisible()) openSale();
+                if (!loggingOut && !dimmer.isVisible()) openSale();
+            }
+        });
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke("control S"), "save-active-form");
+        getRootPane().getActionMap().put("save-active-form", new javax.swing.AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent event) {
+                if (loggingOut || dimmer.isVisible()) return;
+                if ("Penjualan".equals(currentPage) && salePanel != null) salePanel.saveActiveForm();
+                if ("Pembelian".equals(currentPage) && purchasePanel != null) purchasePanel.saveActiveForm();
             }
         });
         return overlay;
@@ -311,7 +337,21 @@ public class MainFrame extends JFrame {
         brand.add(brandText, BorderLayout.CENTER);
         sidebar.add(brand, BorderLayout.NORTH);
 
-        JPanel menuPanel = new JPanel();
+        JPanel menuPanel = new JPanel() {
+            @Override protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                Graphics2D copy = (Graphics2D) graphics.create();
+                copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                sidebarSelection.paint(copy);
+                copy.dispose();
+            }
+
+            @Override public void removeNotify() {
+                sidebarSelection.stop();
+                super.removeNotify();
+            }
+        };
+        sidebarSelection = new SlidingIndicator(menuPanel, true);
         menuPanel.setOpaque(false);
         menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
         menuPanel.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(UiSpacing.SM), 0, UIScale.scale(UiSpacing.SM)));
@@ -368,6 +408,9 @@ public class MainFrame extends JFrame {
         button.getAccessibleContext().setAccessibleName(item.label());
         button.setActionCommand(item.page());
         button.addActionListener(event -> showPage(item.page()));
+        button.addItemListener(event -> {
+            if (button.isSelected()) sidebarSelection.select(button);
+        });
         navigation.add(button);
         navigationButtons.add(button);
         return button;
@@ -391,7 +434,7 @@ public class MainFrame extends JFrame {
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, UIScale.scale(UiSpacing.MD), 0));
         right.setOpaque(false);
         JLabel date = new JLabel(LocalDate.now().getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL,
-                java.util.Locale.forLanguageTag("id-ID")) + ", " + DateFormatter.format(LocalDate.now()));
+                java.util.Locale.forLanguageTag("id-ID")) + ", " + DateFormatter.display(LocalDate.now()));
         date.setFont(UiTypography.SMALL);
         date.setForeground(UiColors.TEXT_SECONDARY);
         connectivity.setIcon(new StatusDot(UiColors.SUCCESS));
@@ -537,6 +580,7 @@ public class MainFrame extends JFrame {
                     .findFirst().ifPresent(button -> button.setSelected(true));
             return;
         }
+        boolean changedPage = currentPage != null && !currentPage.equals(page);
         currentPage = page;
         pageTitle.setText(page);
         pageSubtitle.setText(switch (page) {
@@ -552,6 +596,13 @@ public class MainFrame extends JFrame {
             default -> "Kelola " + page.toLowerCase(java.util.Locale.forLanguageTag("id-ID")) + ".";
         });
         cardLayout.show(cards, page);
+        if (changedPage) {
+            if (pageMotion != null) pageMotion.cancel();
+            pageMotion = AnimationManager.play(200, Easing.EASE_OUT, progress -> {
+                pageProgress = (float) progress;
+                cards.repaint();
+            }, () -> { });
+        }
         BasePagePanel shown = pagePanels.get(page);
         if (shown != null) shown.onPageShown();
         navigationButtons.stream().filter(button -> page.equals(button.getActionCommand())).findFirst()
@@ -586,6 +637,7 @@ public class MainFrame extends JFrame {
 
     @Override public void dispose() {
         if (drawerMotion != null) drawerMotion.cancel();
+        if (pageMotion != null) pageMotion.cancel();
         if (subscriptions != null) {
             try {
                 subscriptions.close();

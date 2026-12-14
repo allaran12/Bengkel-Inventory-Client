@@ -50,7 +50,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 
 public class StockMovementPanel extends BasePagePanel {
-    private static final String[] COLUMNS = {"Tanggal", "Kode", "Nama Barang", "Jenis", "No. Transaksi / Sumber", "Masuk", "Keluar", "Stok Sebelum", "Stok Sesudah", "Oleh"};
+    private static final String[] COLUMNS = {"Tanggal", "Kode", "Nama Barang", "Jenis", "No. Transaksi", "Masuk", "Keluar", "Perubahan", "Oleh"};
     private final StockApi stockApi;
     private final ProductApi productApi;
     private final CategoryApi categoryApi;
@@ -136,8 +136,20 @@ public class StockMovementPanel extends BasePagePanel {
                 }
             }
         });
-        for (int column = 5; column <= 8; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
+        for (int column = 5; column <= 7; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
         PillButton.style(apply, "primary");
+        table.getColumnModel().getColumn(3).setCellRenderer(new com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer());
+        for (int column : new int[]{1, 2, 4, 7}) {
+            table.getColumnModel().getColumn(column).setCellRenderer(new TableStyle.CellRenderer() {
+                @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
+                                                                          boolean focused, int row, int viewColumn) {
+                    super.getTableCellRendererComponent(source, value, selected, focused, row, viewColumn);
+                    setFont(column == 1 || column == 4 ? UiTypography.CODE : UiTypography.BUTTON_SMALL);
+                    setToolTipText(TableStyle.tooltip(source, this, viewColumn));
+                    return this;
+                }
+            });
+        }
         table.getColumnModel().getColumn(5).setCellRenderer(new MovementQuantityRenderer(true));
         table.getColumnModel().getColumn(6).setCellRenderer(new MovementQuantityRenderer(false));
         JScrollPane scroll = new JScrollPane(table); scroll.setBorder(null);
@@ -249,6 +261,7 @@ public class StockMovementPanel extends BasePagePanel {
                 boolean focused, int row, int column) {
             super.getTableCellRendererComponent(source, value, selected, focused, row, column);
             setHorizontalAlignment(SwingConstants.RIGHT);
+            setFont(UiTypography.BUTTON_SMALL);
             setForeground(selected ? source.getSelectionForeground() : incoming ? UiColors.SUCCESS : UiColors.DANGER);
             if (value instanceof Integer amount && amount != 0) setText((incoming ? "+" : "−") + amount);
             else setText("");
@@ -264,10 +277,10 @@ public class StockMovementPanel extends BasePagePanel {
         @Override public Object getValueAt(int row, int column) {
             StockMovementDto item = rows.get(row);
             return switch (column) {
-                case 0 -> DateFormatter.format(item.tanggal()); case 1 -> item.kodeBarang(); case 2 -> item.namaBarang();
+                case 0 -> DateFormatter.display(item.tanggal()); case 1 -> item.kodeBarang(); case 2 -> item.namaBarang();
                 case 3 -> typeLabel(item.tipe()); case 4 -> sourceLabel(item);
-                case 5 -> item.masuk(); case 6 -> item.keluar(); case 7 -> item.stokSebelum();
-                case 8 -> item.stokSesudah(); case 9 -> item.username(); default -> "";
+                case 5 -> item.masuk(); case 6 -> item.keluar(); case 7 -> item.stokSebelum() + " → " + item.stokSesudah();
+                case 8 -> item.username(); default -> "";
             };
         }
         @Override public Class<?> getColumnClass(int column) { return column == 5 || column == 6 ? Integer.class : String.class; }

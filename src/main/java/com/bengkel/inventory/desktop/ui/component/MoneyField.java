@@ -44,6 +44,11 @@ public class MoneyField extends RoundedPanel {
         return new Dimension(size.width, Math.max(size.height, UIScale.scale(UiSpacing.INPUT_HEIGHT)));
     }
 
+    @Override public Dimension getMinimumSize() {
+        Dimension preferred = getPreferredSize();
+        return new Dimension(UIScale.scale(85), preferred.height);
+    }
+
     public BigDecimal getValue() {
         String value = amount.getText().trim().replace(" ", "");
         if (value.isEmpty()) {

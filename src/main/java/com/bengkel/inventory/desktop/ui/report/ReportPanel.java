@@ -64,6 +64,25 @@ public class ReportPanel extends BasePagePanel {
     private final SupplierApi supplierApi;
     private final JTabbedPane tabs = new JTabbedPane();
     private final List<ReportTab> pages = new ArrayList<>();
+    private static final int PROFIT_PAGE_SIZE = 100;
+
+    private record ProfitFilter(String start, String end, Long product, Long category, Long supplier) { }
+
+    private BigDecimal[] loadProfitTotals(ProfitFilter filter) {
+        BigDecimal[] totals = {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO};
+        int page = 0;
+        PageDto<JsonNode> result;
+        do {
+            result = api.find(Kind.PROFIT, filter.start(), filter.end(), filter.product(), filter.category(),
+                    filter.supplier(), page++, PROFIT_PAGE_SIZE, null, "tanggal,desc");
+            for (JsonNode row : result.content()) {
+                totals[0] = totals[0].add(row.path("total").decimalValue());
+                totals[1] = totals[1].add(row.path("totalModal").decimalValue());
+                totals[2] = totals[2].add(row.path("totalKeuntungan").decimalValue());
+            }
+        } while (page < result.totalPages() && !Thread.currentThread().isInterrupted());
+        return totals;
+    }
 
     public ReportPanel(ReportApi api, ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi) {
         super("", ""); this.api = api; this.productApi=productApi; this.categoryApi=categoryApi; this.supplierApi=supplierApi;
@@ -107,8 +126,12 @@ public class ReportPanel extends BasePagePanel {
         private final JButton previous = new JButton("Sebelumnya");
         private final JButton next = new JButton("Berikutnya");
         private final ReportTableModel model = new ReportTableModel();
+        private final JTable reportTable = new JTable(model);
         private final JButton show = new JButton("Tampilkan");
         private final JButton export = new JButton("Ekspor CSV");
+        private final JLabel[] profitValues = new JLabel[3];
+        private ProfitFilter loadedProfitFilter;
+        private SwingTask<BigDecimal[]> profitTask;
         private int page;
         private int pagesTotal;
         private String sort;
@@ -125,12 +148,12 @@ public class ReportPanel extends BasePagePanel {
             filters.add(new JLabel("Periode")); filters.add(start); filters.add(new JLabel("s.d.")); filters.add(end);
             filters.add(product); filters.add(category); filters.add(supplier);
             if (kind == Kind.STOCK) { stockStatus.setSelectedIndex(0); filters.add(stockStatus); }
-            PillButton.style(show, "primary");
+            PillButton.style(show, "secondary");
             PillButton.small(previous, "secondary");
             PillButton.small(next, "secondary");
-            show.addActionListener(e -> { page=0; load(); }); filters.add(show);
+            show.addActionListener(e -> { page=0; loadedProfitFilter = null; load(); }); filters.add(show);
             PillButton.style(export, "primary"); export.addActionListener(e -> export()); filters.add(export);
-            JTable table = new JTable(model); TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
+            JTable table = reportTable; TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
             DefaultTableCellRenderer moneyRenderer = new TableStyle.CellRenderer() {
                 @Override protected void setValue(Object value) {
                     setText(value instanceof BigDecimal amount ? MoneyFormatter.format(amount) : "—");
@@ -139,15 +162,33 @@ public class ReportPanel extends BasePagePanel {
             table.setDefaultRenderer(BigDecimal.class, moneyRenderer);
             model.addTableModelListener(event -> javax.swing.SwingUtilities.invokeLater(() -> {
                 for (int column = 0; column < model.getColumnCount(); column++) {
-                    var view = table.getColumnModel().getColumn(column);
+                    int viewColumn = table.convertColumnIndexToView(column);
+                    if (viewColumn < 0) continue;
+                    var view = table.getColumnModel().getColumn(viewColumn);
                     String key = model.getKeyAt(column);
                     if ("stockStatus".equals(key) || "status".equals(key)) {
                         view.setCellRenderer(new BadgeCellRenderer());
-                        TableStyle.align(table, column, javax.swing.SwingConstants.CENTER);
+                        TableStyle.align(table, viewColumn, javax.swing.SwingConstants.CENTER);
                         view.setMinWidth(com.formdev.flatlaf.util.UIScale.scale(106));
                     } else if (List.of("stok", "stokMinimum", "jumlahBarang").contains(key)) {
-                        TableStyle.align(table, column, javax.swing.SwingConstants.RIGHT);
+                        TableStyle.align(table, viewColumn, javax.swing.SwingConstants.RIGHT);
                         view.setMinWidth(com.formdev.flatlaf.util.UIScale.scale(105));
+                    } else if ("kodeBarang".equals(key) || "nomorTransaksi".equals(key) || "totalKeuntungan".equals(key)) {
+                        view.setCellRenderer(new TableStyle.CellRenderer() {
+                            @Override public java.awt.Component getTableCellRendererComponent(JTable source, Object value,
+                                    boolean selected, boolean focused, int row, int column) {
+                                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                                if (value instanceof BigDecimal money) {
+                                    setText(MoneyFormatter.format(money));
+                                    setForeground(UiColors.SUCCESS);
+                                    setFont(UiTypography.BUTTON_SMALL);
+                                } else {
+                                    setFont(UiTypography.CODE);
+                                }
+                                setToolTipText(TableStyle.tooltip(source, this, column));
+                                return this;
+                            }
+                        });
                     }
                 }
             }));
@@ -158,13 +199,58 @@ public class ReportPanel extends BasePagePanel {
             previous.addActionListener(e -> { if(page>0){page--;load();} });
             next.addActionListener(e -> { if(page+1<pagesTotal){page++;load();} });
             footer.add(pageInfo); footer.add(previous); footer.add(next);
-            add(filters,BorderLayout.NORTH); add(TableStyle.surface(new JScrollPane(table)),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
+            JPanel heading = new JPanel(new BorderLayout(0, com.formdev.flatlaf.util.UIScale.scale(UiSpacing.MD)));
+            heading.setOpaque(false);
+            heading.add(filters, BorderLayout.NORTH);
+            if (kind == Kind.PROFIT) heading.add(profitCards(), BorderLayout.CENTER);
+            add(heading, BorderLayout.NORTH);
+            add(TableStyle.surface(new JScrollPane(table)), BorderLayout.CENTER);
+            add(footer, BorderLayout.SOUTH);
         }
+        private JPanel profitCards() {
+            int gap = com.formdev.flatlaf.util.UIScale.scale(UiSpacing.MD);
+            JPanel cards = new JPanel(new java.awt.GridLayout(1, 3, gap, 0));
+            cards.setOpaque(false);
+            String[] captions = {"Total Penjualan Periode", "Total Modal Barang", "Estimasi Keuntungan Bersih"};
+            java.awt.Color[] colors = {UiColors.PRIMARY, UiColors.TEXT_PRIMARY, UiColors.SUCCESS};
+            for (int index = 0; index < captions.length; index++) {
+                var card = new com.bengkel.inventory.desktop.ui.component.RoundedPanel();
+                card.setShadow(false);
+                card.setBorder(javax.swing.BorderFactory.createEmptyBorder(gap, gap, gap, gap));
+                card.setLayout(new BorderLayout(0, com.formdev.flatlaf.util.UIScale.scale(UiSpacing.XS)));
+                JLabel value = new JLabel("—");
+                value.setFont(UiTypography.STAT);
+                value.setForeground(colors[index]);
+                profitValues[index] = value;
+                card.add(new JLabel(captions[index]), BorderLayout.NORTH);
+                card.add(value, BorderLayout.CENTER);
+                cards.add(card);
+            }
+            return cards;
+        }
+
+        private void refreshProfit(ProfitFilter filter) {
+            if (filter.equals(loadedProfitFilter)) return;
+            loadedProfitFilter = filter;
+            if (profitTask != null) profitTask.cancel(true);
+            for (JLabel value : profitValues) value.setText("…");
+            profitTask = new SwingTask<>(() -> loadProfitTotals(filter), totals -> {
+                if (!filter.equals(loadedProfitFilter)) return;
+                for (int index = 0; index < totals.length; index++) profitValues[index].setText(MoneyFormatter.format(totals[index]));
+            }, error -> {
+                if (!filter.equals(loadedProfitFilter)) return;
+                loadedProfitFilter = null;
+                for (JLabel value : profitValues) value.setText("—");
+            }, () -> { });
+            profitTask.execute();
+        }
+
         void load() {
             if (!validDates()) return;
             boolean isStock=kind==Kind.STOCK;
             String stockFilter=isStock&&stockStatus.getSelectedIndex()>0?new String[]{"","SAFE","LOW","OUT"}[stockStatus.getSelectedIndex()]:null;
             String from=start.getText().trim(),to=end.getText().trim(); Long productId=selected(product),categoryId=selected(category),supplierId=selected(supplier);
+            if (kind == Kind.PROFIT) refreshProfit(new ProfitFilter(from, to, productId, categoryId, supplierId));
             int requestedPage=page;
             show.setEnabled(false);
             String requestedSort=sort;
@@ -173,7 +259,12 @@ public class ReportPanel extends BasePagePanel {
                     ()->show.setEnabled(true)).execute();
         }
         void loaded(PageDto<JsonNode> result) {
-            model.setRows(result.content()); page=result.page(); pagesTotal=result.totalPages();
+            model.setRows(result.content());
+            if (kind == Kind.PROFIT && model.getColumnCount() > 0 && "id".equals(model.getKeyAt(0))) {
+                JTable table = reportTable;
+                table.removeColumn(table.getColumnModel().getColumn(0));
+            }
+            page=result.page(); pagesTotal=result.totalPages();
             pageInfo.setText("Halaman "+(pagesTotal==0?0:page+1)+" dari "+pagesTotal+" · "+result.totalElements()+" baris");
             previous.setEnabled(page>0); next.setEnabled(page+1<pagesTotal);
         }

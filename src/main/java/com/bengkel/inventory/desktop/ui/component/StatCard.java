@@ -30,7 +30,7 @@ import com.bengkel.inventory.desktop.ui.motion.Easing;
 import com.bengkel.inventory.desktop.ui.motion.Tween;
 
 public final class StatCard extends RoundedPanel {
-    private final JLabel amount = new JLabel();
+    private final AnimatedAmount amount = new AnimatedAmount();
     private final JLabel detail = new JLabel();
     private Animation transition;
     private Animation countUp;
@@ -58,7 +58,7 @@ public final class StatCard extends RoundedPanel {
             case "Stok Habis" -> UiColors.DANGER_BORDER;
             default -> UiColors.INFO_BORDER;
         });
-        setOutline(null);
+        setOutline(UiColors.CARD_BORDER);
         setLayout(new BorderLayout());
         setFocusable(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -113,7 +113,7 @@ public final class StatCard extends RoundedPanel {
     }
 
     public void showValue(String value, String caption) {
-        amount.setText(value);
+        amount.show(value);
         amount.setToolTipText(value);
         detail.setText(caption);
     }
@@ -127,10 +127,16 @@ public final class StatCard extends RoundedPanel {
         targetValue = value;
         java.math.BigDecimal from = shownValue == null ? java.math.BigDecimal.ZERO : shownValue;
         java.math.BigDecimal difference = value.subtract(from);
+        int scale = Math.max(0, value.stripTrailingZeros().scale());
         countUp = AnimationManager.play(500, Easing.EASE_OUT, progress -> {
-            shownValue = progress == 1 ? value : from.add(difference.multiply(java.math.BigDecimal.valueOf(progress)));
-            showValue(format.apply(shownValue), caption);
-        }, () -> { });
+            shownValue = progress == 1 ? value : from.add(difference.multiply(java.math.BigDecimal.valueOf(progress)))
+                    .setScale(scale, java.math.RoundingMode.HALF_UP);
+            amount.show(format.apply(shownValue));
+        }, () -> {
+            String exact = format.apply(value);
+            amount.setToolTipText(exact);
+            amount.getAccessibleContext().setAccessibleName(exact);
+        });
     }
 
     private void animate(boolean entered) {
@@ -155,6 +161,46 @@ public final class StatCard extends RoundedPanel {
         copy.drawRoundRect(inset, inset / 2, getWidth() - 2 * inset,
                 getHeight() - UIScale.scale(UiMetrics.SHADOW_DEPTH) - inset, arc, arc);
         copy.dispose();
+    }
+
+    private static final class AnimatedAmount extends JLabel {
+        private final java.awt.Font[] sizes = {
+                UiTypography.STAT, UiTypography.STAT.deriveFont((float) UIScale.scale(23)),
+                UiTypography.STAT.deriveFont((float) UIScale.scale(20)),
+                UiTypography.STAT.deriveFont((float) UIScale.scale(17))
+        };
+        private String value = "…";
+
+        void show(String text) {
+            if (value.equals(text)) return;
+            value = text;
+            repaint();
+        }
+
+        @Override public Dimension getPreferredSize() {
+            return new Dimension(0, getFontMetrics(sizes[0]).getHeight());
+        }
+
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            copy.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            copy.setColor(getForeground());
+            var actual = sizes[sizes.length - 1];
+            for (var size : sizes) {
+                if (getFontMetrics(size).stringWidth(value) <= getWidth()) {
+                    actual = size;
+                    break;
+                }
+            }
+            copy.setFont(actual);
+            var metrics = copy.getFontMetrics();
+            copy.drawString(value, 0, (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
+            copy.dispose();
+        }
     }
 
     @Override public void removeNotify() {

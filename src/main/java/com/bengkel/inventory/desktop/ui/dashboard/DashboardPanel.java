@@ -13,6 +13,7 @@ import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
 import com.bengkel.inventory.desktop.ui.component.Badge;
 import com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
+import com.bengkel.inventory.desktop.ui.component.LoadingDelay;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.StatCard;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
@@ -69,6 +70,8 @@ public final class DashboardPanel extends BasePagePanel {
     private static final int COMPACT_CELL_PADDING = 2;
     private static final String ICONS = "com/bengkel/inventory/desktop/icons/";
     private static final int[] RECENT_MIN_WIDTHS = {80, 117, 96, 66};
+    private static final int[] RECENT_COMPACT = {68, 84, 57, 55};
+    private static final int[] STOCK_COMPACT = {54, 69, 52, 31, 79, 119};
     private static final int[] RECENT_WIDTHS = {96, 170, 130, 110};
     private static final int[] STOCK_MIN_WIDTHS = {72, 86, 52, 35, 98, UiMetrics.DASHBOARD_ACTION_WIDTH};
     private static final int[] STOCK_WIDTHS = {82, 160, 70, 43, 106, UiMetrics.DASHBOARD_ACTION_WIDTH};
@@ -84,7 +87,71 @@ public final class DashboardPanel extends BasePagePanel {
     private final JButton refreshButton = new PillButton.IconButton("Muat ulang", refreshIcon);
     private Animation refreshMotion;
     private final JPanel cardsPanel = new JPanel(new GridLayout(2, 3, UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.MD)));
-    private final JPanel tablesPanel = new JPanel(new GridBagLayout());
+    private final LoadingDelay shimmerDelay = new LoadingDelay(300);
+    private Animation shimmer;
+    private boolean shimmering;
+    private double shimmerProgress;
+    private java.awt.image.BufferedImage shimmerBand;
+    private int shimmerScale;
+    private final JPanel tablesPanel = new JPanel(new GridBagLayout()) {
+        @Override public Dimension getPreferredSize() {
+            Dimension preferred = super.getPreferredSize();
+            if (getComponentCount() == 0) preferred.height = UIScale.scale(180);
+            return preferred;
+        }
+
+        @Override protected void paintChildren(Graphics graphics) {
+            super.paintChildren(graphics);
+            if (!shimmering) return;
+            Graphics2D copy = (Graphics2D) graphics.create();
+            copy.setColor(UiColors.BG_APP);
+            copy.fillRect(0, 0, getWidth(), getHeight());
+            int gap = UIScale.scale(UiSpacing.MD);
+            int leftWidth = (int) ((getWidth() - gap) * .6);
+            paintSkeleton(copy, 0, leftWidth, getHeight());
+            paintSkeleton(copy, leftWidth + gap, getWidth() - leftWidth - gap, getHeight());
+            copy.dispose();
+        }
+    };
+
+    private void paintSkeleton(Graphics2D graphics, int x, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        int padding = UIScale.scale(UiSpacing.MD);
+        int rowHeight = UIScale.scale(UiSpacing.TABLE_ROW_HEIGHT);
+        int arc = UIScale.scale(UiMetrics.PANEL_RADIUS);
+        graphics.setColor(UiColors.BG_SURFACE);
+        graphics.fillRoundRect(x, 0, width, height, arc, arc);
+        int scale = Math.max(1, (int) Math.ceil(graphics.getTransform().getScaleX()));
+        int band = UIScale.scale(110);
+        if (shimmerBand == null || shimmerScale != scale) {
+            shimmerScale = scale;
+            shimmerBand = new java.awt.image.BufferedImage(band * scale, scale, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D image = shimmerBand.createGraphics();
+            image.setPaint(new java.awt.LinearGradientPaint(0, 0, band * scale, 0,
+                    new float[]{0f, .5f, 1f}, new java.awt.Color[]{UiColors.TRANSPARENT, UiColors.BG_SURFACE, UiColors.TRANSPARENT}));
+            image.fillRect(0, 0, band * scale, scale);
+            image.dispose();
+        }
+        int bandX = x - band + (int) ((width + band) * shimmerProgress);
+        java.awt.Shape clip = graphics.getClip();
+        for (int row = 0; row < 5; row++) {
+            int y = padding + row * rowHeight;
+            int barWidth = Math.max(0, width - 2 * padding) * (row == 0 ? 2 : 4) / 5;
+            int barHeight = UIScale.scale(12);
+            if (y + barHeight > height) break;
+            graphics.setColor(UiColors.TABLE_HEADER);
+            graphics.fillRoundRect(x + padding, y, barWidth, barHeight, barHeight, barHeight);
+            graphics.clipRect(x + padding, y, barWidth, barHeight);
+            graphics.drawImage(shimmerBand, bandX, y, band, barHeight, null);
+            graphics.setClip(clip);
+        }
+    }
+
+    private void stopShimmer() {
+        if (shimmer != null) shimmer.cancel();
+        shimmering = false;
+        tablesPanel.repaint();
+    }
     private StatCard productCard;
     private StatCard lowCard;
     private StatCard emptyCard;
@@ -138,8 +205,15 @@ public final class DashboardPanel extends BasePagePanel {
         refreshButton.setDisabledIcon(refreshIcon);
         refreshButton.getAccessibleContext().setAccessibleName("Muat ulang dashboard");
         refreshButton.addActionListener(event -> loadData());
-        controls.add(refreshButton);
-        setFilter(controls);
+        JPanel periodRow = new JPanel(new BorderLayout());
+        periodRow.setOpaque(false);
+        periodRow.add(controls, BorderLayout.CENTER);
+        refreshButton.setContentAreaFilled(true);
+        PillButton.style(refreshButton, "pill");
+        int refreshSize = UIScale.scale(32);
+        refreshButton.setPreferredSize(new Dimension(refreshSize, refreshSize));
+        periodRow.add(refreshButton, BorderLayout.EAST);
+        setFilter(periodRow);
 
         productCard = addCard("Jenis Barang", "products.svg", "Data Barang");
         lowCard = addCard("Stok Rendah", "adjustment.svg", "Data Barang");
@@ -233,11 +307,20 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private void updateRangeLabel() {
-        rangeLabel.setText(DateFormatter.format(startDate) + " – " + DateFormatter.format(endDate));
+        rangeLabel.setText(DateFormatter.display(startDate) + " – " + DateFormatter.display(endDate));
     }
 
     private void loadData() {
         refreshButton.setEnabled(false);
+        if (refreshMotion != null) refreshMotion.cancel();
+        long loading = shimmerDelay.begin(() -> {
+            if (!isShowing()) return;
+            shimmering = true;
+            shimmer = AnimationManager.loop(1200, progress -> {
+                shimmerProgress = progress;
+                tablesPanel.repaint();
+            });
+        });
         refreshMotion = AnimationManager.loop(900, progress -> {
             refreshIcon.frame = (int) (progress * RefreshIcon.FRAMES) % RefreshIcon.FRAMES;
             refreshButton.repaint();
@@ -251,6 +334,8 @@ public final class DashboardPanel extends BasePagePanel {
                             "Gagal memuat dashboard: " + error.getMessage(), this::loadData));
                 },
                 () -> {
+                    shimmerDelay.cancel(loading);
+                    stopShimmer();
                     if (refreshMotion != null) refreshMotion.cancel();
                     refreshIcon.frame = 0;
                     refreshButton.setEnabled(true);
@@ -316,7 +401,6 @@ public final class DashboardPanel extends BasePagePanel {
 
     private JPanel tablePanel(String title, String target, Component body, int actionCount) {
         RoundedPanel panel = new RoundedPanel();
-        panel.setOutline(null);
         panel.setLayout(new BorderLayout(0, UIScale.scale(UiSpacing.SM)));
         int top = UIScale.scale(UiMetrics.PANEL_PADDING);
         int bottom = UIScale.scale(UiMetrics.PANEL_PADDING + UiMetrics.SHADOW_DEPTH);
@@ -337,7 +421,29 @@ public final class DashboardPanel extends BasePagePanel {
         titleGroup.setOpaque(false);
         titleGroup.add(label);
         if (actionCount > 0) titleGroup.add(new Badge(actionCount + " Perlu Tindakan", UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK));
-        heading.add(titleGroup, BorderLayout.WEST);
+        heading.add(titleGroup, BorderLayout.CENTER);
+        if (actionCount > 0) {
+            Component badge = titleGroup.getComponent(1);
+            JPanel compactBadge = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), 0));
+            compactBadge.setOpaque(false);
+            heading.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override public void componentResized(java.awt.event.ComponentEvent event) {
+                    int needed = label.getPreferredSize().width + badge.getPreferredSize().width
+                            + link.getPreferredSize().width + UIScale.scale(4 * UiSpacing.XS);
+                    boolean inline = heading.getWidth() >= needed;
+                    if (inline && badge.getParent() != titleGroup) {
+                        heading.remove(compactBadge);
+                        titleGroup.add(badge);
+                        heading.revalidate();
+                    } else if (!inline && badge.getParent() == titleGroup) {
+                        titleGroup.remove(badge);
+                        compactBadge.add(badge);
+                        heading.add(compactBadge, BorderLayout.SOUTH);
+                        heading.revalidate();
+                    }
+                }
+            });
+        }
         if (!"Laporan".equals(target) || recordPurchase != null) heading.add(link, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
         if (body instanceof EmptyStatePanel) {
@@ -359,6 +465,25 @@ public final class DashboardPanel extends BasePagePanel {
         };
         TableStyle.apply(table);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.setDefaultRenderer(Object.class, new TableStyle.CellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
+                                                                      boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                boolean compact = Boolean.TRUE.equals(source.getClientProperty("dashboard.compact"));
+                setFont((recent && column == 1 || !recent && column == 0) ? UiTypography.CODE
+                        : (recent && column == 3 || !recent && (column == 1 || column == 2))
+                        ? UiTypography.BUTTON_SMALL : compact ? UiTypography.SMALL : UiTypography.BODY);
+                if (!recent) {
+                    LowStockItemDto item = ((LowStockTableModel) model).items.get(source.convertRowIndexToModel(row));
+                    if (column == 2) setForeground(item.stok() == 0 ? UiColors.DANGER : UiColors.LOW_STOCK);
+                    if (!selected && !TableStyle.isHovered(source, row)) {
+                        setBackground(item.stok() == 0 ? UiColors.EMPTY_STOCK_TINT : UiColors.LOW_STOCK_TINT);
+                    }
+                } else if (column == 2) setForeground(UiColors.TEXT_SECONDARY);
+                setToolTipText(TableStyle.tooltip(source, this, column));
+                return this;
+            }
+        });
         table.getTableHeader().setResizingAllowed(false);
         int[] minimum = recent ? RECENT_MIN_WIDTHS : java.util.Arrays.copyOf(STOCK_MIN_WIDTHS, model.getColumnCount());
         int[] preferred = recent ? RECENT_WIDTHS : java.util.Arrays.copyOf(STOCK_WIDTHS, model.getColumnCount());
@@ -386,29 +511,18 @@ public final class DashboardPanel extends BasePagePanel {
         preview.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent event) {
                 int width = preview.getViewport().getWidth();
-                boolean compact = width < UIScale.scale(430);
-                if (recent) {
-                    table.setFont(compact ? UiTypography.SMALL : UiTypography.BODY);
-                    TableStyle.setPadding(table, compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING);
-                }
-                resizeColumns(table, recent && compact ? recentMinimums(table) : minimum, preferred, width);
+                int required = 0;
+                for (int value : minimum) required += UIScale.scale(value);
+                boolean compact = width < required;
+                table.putClientProperty("dashboard.compact", compact);
+                table.setFont(compact ? UiTypography.SMALL : UiTypography.BODY);
+                TableStyle.setPadding(table, compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING);
+                int[] compactWidths = recent ? RECENT_COMPACT : STOCK_COMPACT;
+                resizeColumns(table, compact ? java.util.Arrays.copyOf(compactWidths, minimum.length) : minimum,
+                        preferred, width);
             }
         });
         return preview;
-    }
-
-    private static int[] recentMinimums(JTable table) {
-        int[] widths = RECENT_MIN_WIDTHS.clone();
-        var metrics = table.getFontMetrics(table.getFont());
-        for (int column = 1; column < widths.length; column++) {
-            int measured = 0;
-            for (int row = 0; row < table.getRowCount(); row++) {
-                measured = Math.max(measured, metrics.stringWidth(String.valueOf(table.getValueAt(row, column))));
-            }
-            widths[column] = Math.max(widths[column], Math.min(RECENT_WIDTHS[column],
-                    UIScale.unscale(measured) + 2 * COMPACT_CELL_PADDING));
-        }
-        return widths;
     }
 
     private static void resizeColumns(JTable table, int[] minimum, int[] preferred, int viewportWidth) {
@@ -424,8 +538,9 @@ public final class DashboardPanel extends BasePagePanel {
         for (int i = 0; i < minimum.length; i++) {
             int min = UIScale.scale(minimum[i]);
             int growth = UIScale.scale(preferred[i]) - min;
-            int width = min + Math.min(surplus, flexibleWidth) * growth / flexibleWidth;
+            int width = min + (flexibleWidth == 0 ? 0 : Math.min(surplus, flexibleWidth) * growth / flexibleWidth);
             TableColumn column = table.getColumnModel().getColumn(i);
+            column.setMinWidth(Math.min(width, UIScale.scale(minimum[i])));
             column.setPreferredWidth(width);
             column.setWidth(width);
             assigned += width;
@@ -459,6 +574,7 @@ public final class DashboardPanel extends BasePagePanel {
 
     @Override public void removeNotify() {
         if (refreshMotion != null) refreshMotion.cancel();
+        stopShimmer();
         super.removeNotify();
     }
 
@@ -489,7 +605,7 @@ public final class DashboardPanel extends BasePagePanel {
                 case 2 -> item.satuan() == null || item.satuan().isBlank()
                         ? Integer.toString(item.stok()) : item.stok() + " " + item.satuan();
                 case 3 -> item.stokMinimum();
-                case 4 -> item.stok() == 0 ? "Habis" : "Stok Rendah";
+                case 4 -> item.stok() == 0 ? "Habis" : "Rendah";
                 default -> "Catat Pembelian";
             };
         }
@@ -521,7 +637,7 @@ public final class DashboardPanel extends BasePagePanel {
         @Override public String getColumnName(int c) { return switch (c) { case 0 -> "Jenis"; case 1 -> "No. Transaksi"; case 2 -> "Tanggal"; default -> "Total"; }; }
         @Override public Object getValueAt(int r, int c) {
             RecentTransactionDto item = items.get(r);
-            return switch (c) { case 0 -> "PENJUALAN".equalsIgnoreCase(item.jenis()) ? "Penjualan" : "Pembelian"; case 1 -> item.nomorTransaksi(); case 2 -> DateFormatter.format(item.tanggal()); default -> MoneyFormatter.format(item.total()); };
+            return switch (c) { case 0 -> "PENJUALAN".equalsIgnoreCase(item.jenis()) ? "Penjualan" : "Pembelian"; case 1 -> item.nomorTransaksi(); case 2 -> DateFormatter.display(item.tanggal() == null ? null : item.tanggal().toLocalDate()); default -> MoneyFormatter.format(item.total()); };
         }
     }
 }

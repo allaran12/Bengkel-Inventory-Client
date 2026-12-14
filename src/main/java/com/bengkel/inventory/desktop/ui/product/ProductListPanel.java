@@ -79,6 +79,10 @@ public class ProductListPanel extends BasePagePanel {
     private final ProductApi productApi;
     private final CategoryApi categoryApi;
     private final SupplierApi supplierApi;
+    private final Runnable showCategories;
+    private final Runnable showSuppliers;
+    private final JButton categoryCount = new JButton();
+    private final JButton supplierCount = new JButton();
     private final Consumer<ProductDto> onPurchase;
     private final Consumer<ProductDto> onAdjustment;
     private final Consumer<ProductDto> onMovements;
@@ -126,8 +130,16 @@ public class ProductListPanel extends BasePagePanel {
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
             Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements,
             boolean canEdit) {
+        this(productApi, categoryApi, supplierApi, onPurchase, onAdjustment, onMovements, canEdit, null, null);
+    }
+
+    public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
+            Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements,
+            boolean canEdit, Runnable showCategories, Runnable showSuppliers) {
         super("Data Barang", "Kelola barang, harga, dan stok minimum.");
         this.canEdit = canEdit;
+        this.showCategories = showCategories;
+        this.showSuppliers = showSuppliers;
         this.productApi = productApi;
         this.categoryApi = categoryApi;
         this.supplierApi = supplierApi;
@@ -159,7 +171,6 @@ public class ProductListPanel extends BasePagePanel {
         addButton.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         addButton.getAccessibleContext().setAccessibleName("Tambah barang baru");
         addButton.addActionListener(event -> editProduct(null));
-        if (canEdit) setHeaderAction(addButton);
 
         searchField.setToolTipText("Cari kode atau nama barang");
         searchField.getAccessibleContext().setAccessibleName("Cari kode atau nama barang");
@@ -197,6 +208,11 @@ public class ProductListPanel extends BasePagePanel {
         filters.add(stockFilter);
         filters.add(statusFilter);
         filters.add(reset);
+        if (canEdit) {
+            configureCount(categoryCount, showCategories, filters);
+            configureCount(supplierCount, showSuppliers, filters);
+            filters.add(addButton);
+        }
         setFilter(filters);
 
 
@@ -269,23 +285,42 @@ public class ProductListPanel extends BasePagePanel {
         filter.getAccessibleContext().setAccessibleName(accessibleName);
     }
 
+    private void configureCount(JButton chip, Runnable navigate, JPanel filters) {
+        if (navigate == null) return;
+        PillButton.small(chip, "soft");
+        chip.setPreferredSize(null);
+        chip.setVisible(false);
+        chip.addActionListener(event -> navigate.run());
+        filters.add(chip);
+    }
+
+    private void showCount(JButton chip, long count, String noun, Runnable navigate) {
+        if (navigate == null) return;
+        chip.setText(count + " " + noun);
+        chip.setVisible(true);
+    }
+
     private void loadFilterOptions() {
         Long selectedCategory = selectedId(categoryFilter);
         Long selectedSupplier = selectedId(supplierFilter);
         new SwingTask<>(() -> new FilterData(
-                categoryApi.findAll("", "ACTIVE", 0, 100, "namaKategori,asc").content(),
-                canEdit ? supplierApi.findAll("", "ALL", 0, 100, "namaSupplier,asc").content() : List.of()), result -> {
+                categoryApi.findAll("", "ACTIVE", 0, 100, "namaKategori,asc"),
+                canEdit ? supplierApi.findAll("", "ALL", 0, 100, "namaSupplier,asc") : null), result -> {
             updatingFilters = true;
             try {
                 categoryFilter.removeAllItems();
                 categoryFilter.addItem(new FilterOption("Semua kategori", null));
-                result.categories().forEach(category -> categoryFilter.addItem(
+                result.categories().content().forEach(category -> categoryFilter.addItem(
                         new FilterOption(category.namaKategori(), category.id())));
                 restoreFilter(categoryFilter, selectedCategory);
                 supplierFilter.removeAllItems();
                 supplierFilter.addItem(new FilterOption("Semua supplier", null));
-                result.suppliers().forEach(supplier -> supplierFilter.addItem(
-                        new FilterOption(supplier.namaSupplier(), supplier.id())));
+                if (result.suppliers() != null) {
+                    result.suppliers().content().forEach(supplier -> supplierFilter.addItem(
+                            new FilterOption(supplier.namaSupplier(), supplier.id())));
+                    showCount(supplierCount, result.suppliers().totalElements(), "Supplier", showSuppliers);
+                }
+                showCount(categoryCount, result.categories().totalElements(), "Kategori", showCategories);
                 restoreFilter(supplierFilter, selectedSupplier);
             } finally {
                 updatingFilters = false;
@@ -840,5 +875,5 @@ public class ProductListPanel extends BasePagePanel {
         @Override public String toString() { return name; }
     }
 
-    private record FilterData(List<CategoryDto> categories, List<SupplierDto> suppliers) { }
+    private record FilterData(PageDto<CategoryDto> categories, PageDto<SupplierDto> suppliers) { }
 }

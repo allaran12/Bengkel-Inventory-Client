@@ -37,6 +37,7 @@ public final class AnimationManager {
         if (!enabled || adaptiveOff || Boolean.getBoolean("bengkel.reduceMotion")) {
             animation.finish();
         } else {
+            update.accept(0);
             ACTIVE.add(animation);
             if (!TIMER.isRunning()) {
                 sampleStart = now;

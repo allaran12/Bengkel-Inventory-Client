@@ -9,6 +9,8 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.Badge;
 import com.bengkel.inventory.desktop.ui.component.StockChip;
+import com.bengkel.inventory.desktop.ui.component.FormStack;
+import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
@@ -104,7 +106,7 @@ public class PurchasePanel extends BasePagePanel {
     private final JLabel kindCount = new JLabel("0 jenis barang");
     private final JLabel totalLabel = new JLabel(MoneyFormatter.format(BigDecimal.ZERO));
     private final JButton saveButton = new JButton("Simpan Pembelian");
-    private final JButton addItemButton = new JButton("Tambah ke Daftar");
+    private final JButton addItemButton = new JButton("+ Tambah ke Daftar");
     private final JButton cancelButton = new JButton("Batal");
     private final JButton createButton = new JButton("Pembelian Baru");
     private final LoadingDelay loadingDelay = new LoadingDelay(300);
@@ -120,10 +122,10 @@ public class PurchasePanel extends BasePagePanel {
     private final JLabel transactionNumber = new JLabel(AUTO_NUMBER);
     private final StockChip stockChip = new StockChip();
     private boolean savedFeedback;
+    private javax.swing.Timer savedTimer;
     private boolean saving;
     private Runnable onCloseForm = () -> { };
     private boolean timeoutUncertain;
-    private Long pendingProductId;
     private String pendingSupplier;
     private boolean updatingSupplierFilter;
     private int formVersion;
@@ -258,7 +260,7 @@ public class PurchasePanel extends BasePagePanel {
             @Override public void removeUpdate(javax.swing.event.DocumentEvent event) { updatePriceNotice(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent event) { updatePriceNotice(); }
         });
-        product.addActionListener(event -> updateSelectedProductPrice());
+        product.addPropertyChangeListener("resolvedProduct", event -> updateSelectedProductPrice());
         PillButton.style(addItemButton, "soft");
         addItemButton.addActionListener(event -> addSelectedProduct());
         quantity.addActionListener(event -> addSelectedProduct());
@@ -312,9 +314,7 @@ public class PurchasePanel extends BasePagePanel {
         heading.add(back, BorderLayout.EAST);
         page.add(heading, BorderLayout.NORTH);
 
-        JPanel body = new JPanel();
-        body.setLayout(new javax.swing.BoxLayout(body, javax.swing.BoxLayout.Y_AXIS));
-        body.setOpaque(false);
+        JPanel body = new FormStack();
         JPanel meta = cardPanel();
         meta.setLayout(new GridBagLayout());
         GridBagConstraints c = constraints();
@@ -404,11 +404,6 @@ public class PurchasePanel extends BasePagePanel {
         actionRow.setOpaque(false);
         actionRow.add(actions, BorderLayout.EAST);
         page.add(actionRow, BorderLayout.SOUTH);
-        page.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                .put(KeyStroke.getKeyStroke("control S"), "save-purchase");
-        page.getActionMap().put("save-purchase", new javax.swing.AbstractAction() {
-            @Override public void actionPerformed(java.awt.event.ActionEvent event) { savePurchase(); }
-        });
         return page;
     }
 
@@ -438,10 +433,10 @@ public class PurchasePanel extends BasePagePanel {
     }
 
     private JPanel cardPanel() {
-        JPanel card = new JPanel();
-        card.setBackground(UiColors.BG_SURFACE);
-        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiColors.CARD_BORDER),
-                BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM)));
+        RoundedPanel card = new RoundedPanel();
+        card.setShadow(false);
+        int padding = UIScale.scale(UiSpacing.SM);
+        card.setBorder(BorderFactory.createEmptyBorder(padding, padding, padding, padding));
         return card;
     }
 
@@ -452,8 +447,17 @@ public class PurchasePanel extends BasePagePanel {
     }
 
     private void loadSuppliers() {
-        new SwingTask<>(() -> supplierApi.findAll("", "ACTIVE", 0, 100, "namaSupplier,asc"), result -> {
-            suppliers = result.content();
+        new SwingTask<>(() -> {
+            List<SupplierDto> all = new ArrayList<>();
+            int current = 0;
+            PageDto<SupplierDto> result;
+            do {
+                result = supplierApi.findAll("", "ACTIVE", current++, 100, "namaSupplier,asc");
+                all.addAll(result.content());
+            } while (current < result.totalPages());
+            return List.copyOf(all);
+        }, result -> {
+            suppliers = result;
             updatingSupplierFilter = true;
             try {
                 supplierFilter.removeAllItems();
@@ -491,17 +495,9 @@ public class PurchasePanel extends BasePagePanel {
             return List.copyOf(result);
         }, result -> {
             products = result;
+            if (version != formVersion) return;
             product.setProducts(result);
             productsStale = false;
-            if (version == formVersion && pendingProductId != null) {
-                result.stream().filter(value -> value.id().equals(pendingProductId)).findFirst().ifPresent(value -> {
-                    product.setSelectedItem(value);
-                    purchasePrice.setValue(value.hargaBeli());
-                    quantity.requestFocusInWindow();
-                });
-                pendingProductId = null;
-            }
-            if (version == formVersion && product.getItemCount() > 0) updateSelectedProductPrice();
         }, throwable -> Toast.show(getRootPane().getLayeredPane(), "Daftar barang gagal dimuat.", Toast.Type.WARNING), () -> { }).execute();
     }
 
@@ -509,7 +505,6 @@ public class PurchasePanel extends BasePagePanel {
         formVersion++;
         draftActive = true;
         formOpen = true;
-        pendingProductId = initialProduct == null ? null : initialProduct.id();
         pendingSupplier = initialProduct == null ? null : initialProduct.namaSupplierTerakhir();
         resetSavedFeedback();
         product.setSelectedItem(null);
@@ -621,6 +616,7 @@ public class PurchasePanel extends BasePagePanel {
             return;
         }
         itemsModel.add(selected, amount, price);
+        draftActive = true;
         if (price.compareTo(selected.hargaBeli()) != 0) {
             priceNotice.setText("Harga terakhir " + MoneyFormatter.format(selected.hargaBeli())
                     + ". Perubahan akan tercatat di riwayat harga.");
@@ -633,6 +629,11 @@ public class PurchasePanel extends BasePagePanel {
     }
 
     private void resetSavedFeedback() {
+        if (savedTimer != null) {
+            savedTimer.stop();
+            savedTimer = null;
+        }
+        if (savedFeedback) saving = false;
         savedFeedback = false;
         transactionNumber.setText(AUTO_NUMBER);
         transactionNumber.setForeground(UiColors.TEXT_SECONDARY);
@@ -641,7 +642,8 @@ public class PurchasePanel extends BasePagePanel {
     }
 
     private void closeForm() {
-        if (saving) return;
+        if (saving && !savedFeedback) return;
+        if (savedFeedback) resetSavedFeedback();
         if (draftActive && !ConfirmDialog.confirm(this, "Tinggalkan pembelian?",
                 "Data pembelian yang belum disimpan akan dihapus.", "Tinggalkan", true)) return;
         itemsModel.clear();
@@ -658,6 +660,8 @@ public class PurchasePanel extends BasePagePanel {
         setHeaderAction(createButton);
         setFilterAreaVisible(true);
     }
+
+    public void saveActiveForm() { savePurchase(); }
 
     private void savePurchase() {
         if (saving || !formOpen) return;
@@ -708,7 +712,7 @@ public class PurchasePanel extends BasePagePanel {
                     if (savedFeedback) stockChip.showStock(null, 0, true);
                 }, () -> { }).execute();
             }
-            javax.swing.Timer ready = new javax.swing.Timer(2000, event -> {
+            savedTimer = new javax.swing.Timer(2000, event -> {
                 resetSavedFeedback();
                 itemsModel.clear();
                 product.setSelectedItem(null);
@@ -718,8 +722,8 @@ public class PurchasePanel extends BasePagePanel {
                 if (productsStale) loadProducts();
                 product.requestFocusInWindow();
             });
-            ready.setRepeats(false);
-            ready.start();
+            savedTimer.setRepeats(false);
+            savedTimer.start();
         }, throwable -> {
             if (throwable instanceof ApiException exception && "TIMEOUT".equals(exception.code())) {
                 javax.swing.JOptionPane.showMessageDialog(this,
@@ -830,7 +834,8 @@ public class PurchasePanel extends BasePagePanel {
     }
 
     public boolean confirmNavigationAway() {
-        if (saving) return false;
+        if (saving && !savedFeedback) return false;
+        if (savedFeedback) resetSavedFeedback();
         if (draftActive && !ConfirmDialog.confirm(this, "Tinggalkan pembelian?",
                 "Data pembelian yang belum disimpan akan dihapus.", "Tinggalkan", true)) return false;
         itemsModel.clear();

@@ -1,6 +1,8 @@
 package com.bengkel.inventory.desktop.ui.component;
 
 import com.bengkel.inventory.desktop.config.UiColors;
+import com.bengkel.inventory.desktop.config.UiTypography;
+import com.formdev.flatlaf.util.UIScale;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.GridBagLayout;
@@ -10,6 +12,9 @@ import javax.swing.table.TableCellRenderer;
 
 public class BadgeCellRenderer extends JPanel implements TableCellRenderer {
     private final Badge badge = new Badge("", UiColors.INFO_BG, UiColors.INFO);
+    private final javax.swing.border.Border normalPadding = badge.getBorder();
+    private final javax.swing.border.Border compactPadding =
+            javax.swing.BorderFactory.createEmptyBorder(0, UIScale.scale(4), 0, UIScale.scale(4));
 
     public BadgeCellRenderer() {
         super(new GridBagLayout());
@@ -26,12 +31,20 @@ public class BadgeCellRenderer extends JPanel implements TableCellRenderer {
             default -> value == null ? "" : value.toString();
         };
         switch (text) {
-            case "Habis", "Penjualan" -> style(text, UiColors.DANGER_BG, UiColors.DANGER);
-            case "Stok Rendah" -> style(text, UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK);
-            case "Pembelian", "Aman", "Aktif", "Selesai" -> style(text, UiColors.SUCCESS_BG, UiColors.SUCCESS);
+            case "Habis" -> style(text, UiColors.DANGER_BG, UiColors.DANGER);
+            case "Rendah", "Stok Rendah", "Penyesuaian" -> style(text, UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK);
+            case "Penjualan", "Aman", "Aktif", "Selesai" -> style(text, UiColors.SUCCESS_BG, UiColors.SUCCESS);
             case "Nonaktif", "Dibatalkan" -> style(text, UiColors.INACTIVE_BG, UiColors.INACTIVE);
             default -> style(text, UiColors.INFO_BG, UiColors.INFO);
         }
+        badge.setFont(UiTypography.BUTTON_SMALL);
+        badge.setBorder(normalPadding);
+        int width = table.getColumnModel().getColumn(column).getWidth();
+        if (badge.getPreferredSize().width > width) {
+            badge.setFont(UiTypography.SMALL);
+            badge.setBorder(compactPadding);
+        }
+        setToolTipText(badge.getPreferredSize().width > width ? PlainText.tooltip(text) : null);
         return apply(table, row, selected);
     }
 

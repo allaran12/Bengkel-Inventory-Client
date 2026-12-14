@@ -27,6 +27,7 @@ public final class SidebarNavButton extends JToggleButton {
     private double hover;
     private double target;
     private boolean keyboardFocus;
+    private final java.awt.BasicStroke focusStroke = new java.awt.BasicStroke(UIScale.scale(UiMetrics.FOCUS_WIDTH));
 
     public SidebarNavButton(String label, String resource) {
         super(label);
@@ -75,20 +76,13 @@ public final class SidebarNavButton extends JToggleButton {
         int inset = UIScale.scale(UiMetrics.FOCUS_WIDTH);
         int height = getHeight() - 2 * inset;
         int arc = UIScale.scale(UiSpacing.SIDEBAR_ITEM_RADIUS);
-        if (isSelected() || hover > 0) {
-            copy.setColor(isSelected() ? UiColors.SIDEBAR_ACTIVE
-                    : Tween.color(HOVER_COLORS, hover));
+        if (!isSelected() && hover > 0) {
+            copy.setColor(Tween.color(HOVER_COLORS, hover));
             copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, height, arc, arc);
-        }
-        if (isSelected()) {
-            copy.setColor(UiColors.ON_PRIMARY);
-            int marker = UIScale.scale(UiSpacing.SIDEBAR_ACTIVE_INDICATOR_WIDTH);
-            copy.fillRoundRect(inset, UIScale.scale(UiSpacing.SM), marker,
-                    getHeight() - 2 * UIScale.scale(UiSpacing.SM), marker, marker);
         }
         if (hasFocus() && keyboardFocus) {
             copy.setColor(UiColors.SIDEBAR_TEXT);
-            copy.setStroke(new java.awt.BasicStroke(inset));
+            copy.setStroke(focusStroke);
             copy.drawRoundRect(inset / 2, inset / 2, getWidth() - inset - 1,
                     getHeight() - inset - 1, arc, arc);
         }

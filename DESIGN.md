@@ -752,7 +752,7 @@ Tekan **F2** untuk membuka Penjualan Baru. Harga jual diisi dari master. Admin d
 | Penyesuaian Stok | Adjustment, Opname (boleh di keterangan) |
 | Nonaktifkan / Aktifkan | Hapus, Delete, Archive |
 | Simpan / Batal | OK / Cancel, Submit |
-| Masuk / Logout | Login / Keluar |
+| Login / Keluar | Masuk / Logout |
 | Cadangkan Data / Pulihkan Data | Backup / Restore |
 | Supplier | Vendor, Pemasok (pilih satu: Supplier) |
 

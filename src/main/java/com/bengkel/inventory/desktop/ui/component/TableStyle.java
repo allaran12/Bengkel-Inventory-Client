@@ -26,6 +26,9 @@ import javax.swing.table.JTableHeader;
 
 public final class TableStyle {
     private static final String HOVER_ROW = "inventaris.hoverRow";
+    private static final String HOVER_ANIMATION = "inventaris.hoverAnimation";
+    private static final Color[] HOVER_PALETTE =
+            com.bengkel.inventory.desktop.ui.motion.Tween.palette(UiColors.BG_SURFACE, UiColors.SURFACE_HOVER);
     private static final String PADDING = "inventaris.tablePadding";
     private static final String ALIGNMENT = "inventaris.tableAlignment";
 
@@ -70,6 +73,7 @@ public final class TableStyle {
             @Override public void mouseExited(MouseEvent event) { setHoveredRow(table, -1); }
         };
         table.putClientProperty(HOVER_ROW, -1);
+        table.putClientProperty(HOVER_ANIMATION, new RowHover(table));
         table.addMouseMotionListener(hover);
         table.addMouseListener(hover);
     }
@@ -96,8 +100,12 @@ public final class TableStyle {
 
     public static Color rowBackground(JTable table, int row, boolean selected) {
         if (selected) return UiColors.TABLE_SELECT;
-        return Integer.valueOf(row).equals(table.getClientProperty(HOVER_ROW))
-                ? UiColors.SURFACE_HOVER : UiColors.BG_SURFACE;
+        if (table.getClientProperty(HOVER_ANIMATION) instanceof RowHover hover) return hover.color(row);
+        return isHovered(table, row) ? UiColors.SURFACE_HOVER : UiColors.BG_SURFACE;
+    }
+
+    public static boolean isHovered(JTable table, int row) {
+        return Integer.valueOf(row).equals(table.getClientProperty(HOVER_ROW));
     }
 
     public static Border cellPadding() {
@@ -130,14 +138,51 @@ public final class TableStyle {
         int previous = (int) table.getClientProperty(HOVER_ROW);
         if (previous == row) return;
         table.putClientProperty(HOVER_ROW, row);
-        repaintRow(table, previous);
-        repaintRow(table, row);
+        if (table.getClientProperty(HOVER_ANIMATION) instanceof RowHover hover) hover.move(previous, row);
     }
 
     private static void repaintRow(JTable table, int row) {
         if (row < 0 || row >= table.getRowCount()) return;
         Rectangle bounds = table.getCellRect(row, 0, true);
         table.repaint(0, bounds.y, table.getWidth(), bounds.height);
+    }
+
+    private static final class RowHover {
+        private final JTable table;
+        private int entering = -1;
+        private int leaving = -1;
+        private double step;
+        private com.bengkel.inventory.desktop.ui.motion.Animation animation;
+
+        RowHover(JTable table) {
+            this.table = table;
+            table.addHierarchyListener(event -> {
+                if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
+                        && !table.isShowing() && animation != null) {
+                    animation.cancel();
+                    step = 1;
+                }
+            });
+        }
+
+        void move(int previous, int next) {
+            if (animation != null) animation.cancel();
+            int interrupted = leaving;
+            leaving = previous;
+            entering = next;
+            repaintRow(table, interrupted);
+            animation = com.bengkel.inventory.desktop.ui.motion.AnimationManager.play(140,
+                    com.bengkel.inventory.desktop.ui.motion.Easing.EASE_OUT, progress -> {
+                        step = progress;
+                        repaintRow(table, entering);
+                        repaintRow(table, leaving);
+                    }, () -> { });
+        }
+
+        Color color(int row) {
+            double progress = row == entering ? step : row == leaving ? 1 - step : 0;
+            return com.bengkel.inventory.desktop.ui.motion.Tween.color(HOVER_PALETTE, progress);
+        }
     }
 
     public static JScrollPane scrollPane(JScrollPane scroll) {
