@@ -1,5 +1,6 @@
 package com.bengkel.inventory.desktop.ui;
 
+import com.bengkel.inventory.desktop.ui.component.WindowSizing;
 import com.bengkel.inventory.desktop.api.ApiClient;
 import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.api.AuthApi;
@@ -106,6 +107,9 @@ public class MainFrame extends JFrame {
     private final JLabel pageTitle = new JLabel();
     private final JLabel pageSubtitle = new JLabel();
     private final JLabel connectivity = new JLabel("Terhubung");
+    private final StatusDot connectionDot = new StatusDot();
+    private boolean connected = true;
+    private Animation connectionMotion;
     private final ButtonGroup navigation = new ButtonGroup();
     private SlidingIndicator sidebarSelection;
     private final JPanel shell = new JPanel(new BorderLayout());
@@ -146,7 +150,7 @@ public class MainFrame extends JFrame {
         this.profileDrawer = new ProfileDrawer(this, login, apiClient, this::closeProfileDrawer,
                 this::logout, this::refreshRestoredData);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        setMinimumSize(new Dimension(UIScale.scale(UiSpacing.MAIN_WINDOW_MIN_WIDTH), UIScale.scale(UiSpacing.MAIN_WINDOW_MIN_HEIGHT)));
+        setMinimumSize(WindowSizing.withinScreen(this, UiSpacing.MAIN_WINDOW_MIN_WIDTH, UiSpacing.MAIN_WINDOW_MIN_HEIGHT));
         setContentPane(buildLayout());
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
@@ -182,10 +186,10 @@ public class MainFrame extends JFrame {
                                         product -> { if ("Dashboard".equals(currentPage)) openPurchase(product); },
                                         error -> Toast.show(getLayeredPane(), "Data barang gagal dimuat.", Toast.Type.ERROR),
                                         () -> { }).execute();
-                            } : null, this::setConnectivity);
+                            } : null, this::setConnectivity, this::indicateReconnect);
                     case "Laporan" -> new ReportPanel(new com.bengkel.inventory.desktop.api.ReportApi(apiClient),
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient), new CategoryApi(apiClient),
-                            new SupplierApi(apiClient));
+                            new SupplierApi(apiClient), new com.bengkel.inventory.desktop.api.SaleApi(apiClient));
                     case "Data Barang" -> new com.bengkel.inventory.desktop.ui.product.ProductListPanel(
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient),
                             new CategoryApi(apiClient), new SupplierApi(apiClient),
@@ -375,6 +379,7 @@ public class MainFrame extends JFrame {
         JScrollPane menuScroll = new JScrollPane(menuPanel);
         TableStyle.scrollPane(menuScroll);
         menuScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        menuScroll.getVerticalScrollBar().setOpaque(false);
         menuScroll.getVerticalScrollBar().setUnitIncrement(UIScale.scale(UiSpacing.MD));
         menuScroll.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent event) {
@@ -437,7 +442,7 @@ public class MainFrame extends JFrame {
                 java.util.Locale.forLanguageTag("id-ID")) + ", " + DateFormatter.display(LocalDate.now()));
         date.setFont(UiTypography.SMALL);
         date.setForeground(UiColors.TEXT_SECONDARY);
-        connectivity.setIcon(new StatusDot(UiColors.SUCCESS));
+        connectivity.setIcon(connectionDot);
         connectivity.setIconTextGap(UiSpacing.XS);
         connectivity.setForeground(UiColors.SUCCESS);
         connectivity.setFont(UiTypography.BUTTON_SMALL);
@@ -471,10 +476,27 @@ public class MainFrame extends JFrame {
     }
 
     private void setConnectivity(boolean connected) {
+        this.connected = connected;
+        if (connectionMotion != null) connectionMotion.cancel();
+        connectionDot.opacity = 1;
+        connectionDot.color = connected ? UiColors.SUCCESS : UiColors.DANGER;
         connectivity.setText(connected ? "Terhubung" : "Tidak terhubung");
-        Color color = connected ? UiColors.SUCCESS : UiColors.DANGER;
-        connectivity.setForeground(color);
-        connectivity.setIcon(new StatusDot(color));
+        connectivity.setForeground(connectionDot.color);
+        connectivity.repaint();
+    }
+
+    private void indicateReconnect() {
+        if (connected || !isShowing()) return;
+        if (connectionMotion != null) connectionMotion.cancel();
+        connectionDot.color = UiColors.INFO;
+        connectivity.setForeground(UiColors.INFO);
+        connectivity.setText("Menyambung ulang…");
+        connectionMotion = AnimationManager.loop(1200, value -> {
+            double cycle = 1 - Math.abs(2 * value - 1);
+            connectionDot.opacity = Tween.lerp(1, .55, Easing.EASE_IN_OUT.applyAsDouble(cycle));
+            int width = connectionDot.getIconWidth() + UIScale.scale(UiSpacing.SM);
+            connectivity.repaint(0, 0, width, connectivity.getHeight());
+        });
     }
 
     private BasePagePanel createPlaceholder(String page) {
@@ -508,14 +530,15 @@ public class MainFrame extends JFrame {
     }
 
     private static final class StatusDot implements javax.swing.Icon {
-        private final Color color;
-        private StatusDot(Color color) { this.color = color; }
+        private Color color = UiColors.SUCCESS;
+        private double opacity = 1;
         @Override public int getIconWidth() { return UIScale.scale(UiSpacing.TOPBAR_STATUS_DOT_SIZE); }
         @Override public int getIconHeight() { return UIScale.scale(UiSpacing.TOPBAR_STATUS_DOT_SIZE); }
         @Override public void paintIcon(Component component, Graphics graphics, int x, int y) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setColor(color);
+            g.setComposite(com.bengkel.inventory.desktop.ui.motion.MotionPaint.alpha(opacity));
             g.fillOval(x, y, getIconWidth(), getIconHeight());
             g.dispose();
         }
@@ -638,6 +661,7 @@ public class MainFrame extends JFrame {
     @Override public void dispose() {
         if (drawerMotion != null) drawerMotion.cancel();
         if (pageMotion != null) pageMotion.cancel();
+        if (connectionMotion != null) connectionMotion.cancel();
         if (subscriptions != null) {
             try {
                 subscriptions.close();

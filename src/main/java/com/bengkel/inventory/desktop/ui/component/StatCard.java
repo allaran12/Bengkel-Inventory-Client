@@ -12,8 +12,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -36,8 +34,11 @@ public final class StatCard extends RoundedPanel {
     private Animation countUp;
     private java.math.BigDecimal shownValue;
     private java.math.BigDecimal targetValue;
+    private String targetText;
     private final java.awt.Color[] hoverColors;
     private double hover;
+    private final com.bengkel.inventory.desktop.ui.motion.FocusRing focus =
+            new com.bengkel.inventory.desktop.ui.motion.FocusRing(this, UiColors.PRIMARY, UiMetrics.STAT_RADIUS, false);
 
     public StatCard(String title, String icon, Runnable open) {
         super(UiColors.BG_SURFACE, UiMetrics.STAT_RADIUS);
@@ -59,6 +60,7 @@ public final class StatCard extends RoundedPanel {
             default -> UiColors.INFO_BORDER;
         });
         setOutline(UiColors.CARD_BORDER);
+        enableLift();
         setLayout(new BorderLayout());
         setFocusable(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -105,9 +107,8 @@ public final class StatCard extends RoundedPanel {
             @Override public void mouseEntered(MouseEvent event) { animate(true); }
             @Override public void mouseExited(MouseEvent event) { animate(false); }
         });
-        addFocusListener(new FocusAdapter() {
-            @Override public void focusGained(FocusEvent event) { repaint(); }
-            @Override public void focusLost(FocusEvent event) { repaint(); }
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) stopMotion();
         });
         showValue("…", "");
     }
@@ -120,11 +121,15 @@ public final class StatCard extends RoundedPanel {
 
     public void showValue(java.math.BigDecimal value, java.util.function.Function<java.math.BigDecimal, String> format,
                           String caption) {
-        if (value == null) { showValue("—", caption); return; }
         detail.setText(caption);
-        if (targetValue != null && targetValue.compareTo(value) == 0) return;
+        if (value != null && targetValue != null && targetValue.compareTo(value) == 0) return;
         if (countUp != null) countUp.cancel();
         targetValue = value;
+        targetText = value == null ? "—" : format.apply(value);
+        if (value == null || !isShowing()) {
+            settleAmount();
+            return;
+        }
         java.math.BigDecimal from = shownValue == null ? java.math.BigDecimal.ZERO : shownValue;
         java.math.BigDecimal difference = value.subtract(from);
         int scale = Math.max(0, value.stripTrailingZeros().scale());
@@ -132,11 +137,15 @@ public final class StatCard extends RoundedPanel {
             shownValue = progress == 1 ? value : from.add(difference.multiply(java.math.BigDecimal.valueOf(progress)))
                     .setScale(scale, java.math.RoundingMode.HALF_UP);
             amount.show(format.apply(shownValue));
-        }, () -> {
-            String exact = format.apply(value);
-            amount.setToolTipText(exact);
-            amount.getAccessibleContext().setAccessibleName(exact);
-        });
+        }, this::settleAmount);
+    }
+
+    private void settleAmount() {
+        if (targetText == null) return;
+        shownValue = targetValue;
+        amount.show(targetText);
+        amount.setToolTipText(targetText);
+        amount.getAccessibleContext().setAccessibleName(targetText);
     }
 
     private void animate(boolean entered) {
@@ -145,22 +154,13 @@ public final class StatCard extends RoundedPanel {
         transition = AnimationManager.play(UiMetrics.HOVER_MILLIS, Easing.EASE_OUT, progress -> {
             hover = Tween.lerp(start, entered ? 1 : 0, progress);
             setOutline(Tween.color(hoverColors, hover));
-            setLifted(hover >= .5);
+            setLift(hover);
         }, () -> { });
     }
 
-    @Override protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
-        if (!hasFocus()) return;
-        Graphics2D copy = (Graphics2D) graphics.create();
-        copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int inset = UIScale.scale(UiSpacing.SM);
-        int arc = UIScale.scale(UiMetrics.STAT_RADIUS);
-        copy.setColor(UiColors.PRIMARY);
-        copy.setStroke(new java.awt.BasicStroke(UIScale.scale(UiMetrics.FOCUS_WIDTH)));
-        copy.drawRoundRect(inset, inset / 2, getWidth() - 2 * inset,
-                getHeight() - UIScale.scale(UiMetrics.SHADOW_DEPTH) - inset, arc, arc);
-        copy.dispose();
+    @Override protected void paintChildren(Graphics graphics) {
+        super.paintChildren(graphics);
+        focus.paint(graphics);
     }
 
     private static final class AnimatedAmount extends JLabel {
@@ -203,9 +203,12 @@ public final class StatCard extends RoundedPanel {
         }
     }
 
-    @Override public void removeNotify() {
+    private void stopMotion() {
         if (transition != null) transition.cancel();
         if (countUp != null) countUp.cancel();
-        super.removeNotify();
+        settleAmount();
+        hover = 0;
+        setLift(0);
+        setOutline(UiColors.CARD_BORDER);
     }
 }

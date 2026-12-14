@@ -8,6 +8,8 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -58,7 +60,7 @@ public class CategoryListPanel extends BasePagePanel {
     private static final String[] SORT_FIELDS = {"namaKategori", "status"};
     private final CategoryApi categoryApi;
     private final CategoryTableModel tableModel = new CategoryTableModel();
-    private final JTable table = new JTable(tableModel);
+    private final JTable table = new MotionTable(tableModel);
     private final PaginationBar pagination = new PaginationBar();
     private final LoadingDelay loadingDelay = new LoadingDelay(300);
     private final JComboBox<StatusOption> statusFilter = new JComboBox<>(new StatusOption[]{
@@ -235,12 +237,12 @@ public class CategoryListPanel extends BasePagePanel {
     }
 
     private void editCategory(CategoryDto category) {
-        new CategoryDialog(category, saved -> {
+        ScrimDialog.show(new CategoryDialog(category, saved -> {
             AppEventBus.publish(AppEventBus.Kind.CATEGORY);
             Toast.show(SwingUtilities.getWindowAncestor(this) instanceof javax.swing.JFrame frame
                     ? frame.getLayeredPane() : getRootPane().getLayeredPane(),
                     category == null ? "Kategori berhasil ditambahkan." : "Kategori berhasil diperbarui.", Toast.Type.SUCCESS);
-        }).setVisible(true);
+        }));
     }
 
     private void changeStatus(CategoryDto category) {
@@ -315,7 +317,7 @@ public class CategoryListPanel extends BasePagePanel {
             actions.setOpaque(false);
             PillButton.style(save, "primary");
             JButton cancel = new JButton("Batal");
-            cancel.addActionListener(event -> dispose());
+            cancel.addActionListener(event -> ScrimDialog.close(this));
             save.addActionListener(event -> submit());
             actions.add(cancel);
             actions.add(save);
@@ -324,7 +326,7 @@ public class CategoryListPanel extends BasePagePanel {
             getContentPane().add(form, BorderLayout.CENTER);
             getContentPane().add(actions, BorderLayout.SOUTH);
             getRootPane().setDefaultButton(save);
-            getRootPane().registerKeyboardAction(event -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+            getRootPane().registerKeyboardAction(event -> ScrimDialog.close(this), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                     JComponent.WHEN_IN_FOCUSED_WINDOW);
             name.setText(category == null ? "" : category.namaKategori());
             setPreferredSize(new Dimension(400, category == null ? 190 : 250));
@@ -361,7 +363,7 @@ public class CategoryListPanel extends BasePagePanel {
             error.setText(" ");
             new SwingTask<>(() -> category == null ? categoryApi.create(value)
                     : categoryApi.update(category.id(), value, ((StatusOption) status.getSelectedItem()).value()), result -> {
-                dispose();
+                ScrimDialog.close(this);
                 onSaved.accept(result);
             }, throwable -> {
                 save.setEnabled(true);

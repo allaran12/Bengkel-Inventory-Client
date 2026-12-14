@@ -8,6 +8,8 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.formdev.flatlaf.util.UIScale;
@@ -58,7 +60,7 @@ public class SupplierListPanel extends BasePagePanel {
     private static final String[] SORT_FIELDS = {"namaSupplier", "telepon", "alamat", "status"};
     private final SupplierApi supplierApi;
     private final SupplierTableModel tableModel = new SupplierTableModel();
-    private final JTable table = new JTable(tableModel);
+    private final JTable table = new MotionTable(tableModel);
     private final PaginationBar pagination = new PaginationBar();
     private final LoadingDelay loadingDelay = new LoadingDelay(300);
     private final JComboBox<StatusOption> statusFilter = new JComboBox<>(new StatusOption[]{
@@ -226,7 +228,7 @@ public class SupplierListPanel extends BasePagePanel {
     }
 
     private void editSupplier(SupplierDto supplier) {
-        new SupplierDialog(supplier).setVisible(true);
+        ScrimDialog.show(new SupplierDialog(supplier));
     }
 
     private void changeStatus(SupplierDto supplier) {
@@ -293,7 +295,7 @@ public class SupplierListPanel extends BasePagePanel {
 
             PillButton.style(save, "primary");
             JButton cancel = new JButton("Batal");
-            cancel.addActionListener(event -> dispose());
+            cancel.addActionListener(event -> ScrimDialog.close(this));
             save.addActionListener(event -> submit());
             JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
             actions.setOpaque(false); actions.add(cancel); actions.add(save);
@@ -301,7 +303,7 @@ public class SupplierListPanel extends BasePagePanel {
             content.setBackground(UiColors.BG_SURFACE); content.add(form, BorderLayout.CENTER); content.add(actions, BorderLayout.SOUTH);
             setContentPane(content);
             getRootPane().setDefaultButton(save);
-            getRootPane().registerKeyboardAction(event -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+            getRootPane().registerKeyboardAction(event -> ScrimDialog.close(this), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                     JComponent.WHEN_IN_FOCUSED_WINDOW);
             if (supplier != null) {
                 name.setText(supplier.namaSupplier()); phone.setText(supplier.telepon() == null ? "" : supplier.telepon());
@@ -331,7 +333,7 @@ public class SupplierListPanel extends BasePagePanel {
             var task = new SwingTask<>(() -> supplier == null
                     ? supplierApi.create(value, addressValue, phoneValue)
                     : supplierApi.update(supplier.id(), value, addressValue, phoneValue, nextStatus), result -> {
-                dispose();
+                ScrimDialog.close(this);
                 AppEventBus.publish(AppEventBus.Kind.SUPPLIER);
                 Toast.show(SupplierListPanel.this.getRootPane().getLayeredPane(), supplier == null
                         ? "Supplier berhasil ditambahkan." : "Supplier berhasil diperbarui.", Toast.Type.SUCCESS);

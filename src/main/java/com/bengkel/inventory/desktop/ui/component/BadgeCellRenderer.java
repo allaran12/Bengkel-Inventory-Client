@@ -30,7 +30,9 @@ public class BadgeCellRenderer extends JPanel implements TableCellRenderer {
             case "INACTIVE" -> "Nonaktif";
             default -> value == null ? "" : value.toString();
         };
-        switch (text) {
+        if (text.endsWith(" barang")) {
+            style(text, UiColors.INACTIVE_BG, UiColors.INACTIVE);
+        } else switch (text) {
             case "Habis" -> style(text, UiColors.DANGER_BG, UiColors.DANGER);
             case "Rendah", "Stok Rendah", "Penyesuaian" -> style(text, UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK);
             case "Penjualan", "Aman", "Aktif", "Selesai" -> style(text, UiColors.SUCCESS_BG, UiColors.SUCCESS);

@@ -1,5 +1,6 @@
 package com.bengkel.inventory.desktop.ui.login;
 
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
 import com.bengkel.inventory.desktop.config.ClientConfig;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
@@ -18,13 +19,12 @@ public final class ServerSettingsDialog extends JDialog {
     public ServerSettingsDialog(Frame owner, ClientConfig config, Consumer<ClientConfig> onSaved) {
         super(owner, "Koneksi Server", Dialog.ModalityType.APPLICATION_MODAL);
         ServerSettingsPanel settings = new ServerSettingsPanel(config, updated -> {
-            dispose();
-            onSaved.accept(updated);
+            ScrimDialog.close(this, () -> onSaved.accept(updated));
         });
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent event) {
-                if (!settings.isSaving()) dispose();
+                if (!settings.isSaving()) ScrimDialog.close(ServerSettingsDialog.this);
             }
         });
         JPanel content = new JPanel(new BorderLayout());
@@ -34,7 +34,7 @@ public final class ServerSettingsDialog extends JDialog {
         setContentPane(content);
         getRootPane().setDefaultButton(settings.saveButton());
         getRootPane().registerKeyboardAction(event -> {
-            if (!settings.isSaving()) dispose();
+            if (!settings.isSaving()) ScrimDialog.close(ServerSettingsDialog.this);
         }, KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         pack();
         setLocationRelativeTo(owner);

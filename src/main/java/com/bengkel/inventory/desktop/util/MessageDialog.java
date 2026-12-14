@@ -4,6 +4,7 @@ import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
 import javax.swing.BorderFactory;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -41,6 +42,7 @@ public final class MessageDialog {
     private static void show(Component parent, String title, String message, java.awt.Color color) {
         Frame owner = javax.swing.JOptionPane.getFrameForComponent(parent);
         JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel content = new JPanel(new BorderLayout(UiSpacing.MD, UiSpacing.MD));
         content.setBackground(UiColors.BG_SURFACE);
         content.setBorder(BorderFactory.createCompoundBorder(
@@ -52,7 +54,7 @@ public final class MessageDialog {
         text.setVerticalAlignment(SwingConstants.TOP);
         content.add(text, BorderLayout.CENTER);
         javax.swing.JButton close = new javax.swing.JButton("Mengerti");
-        close.addActionListener(event -> dialog.dispose());
+        close.addActionListener(event -> ScrimDialog.close(dialog));
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
         actions.setOpaque(false);
         actions.add(close);
@@ -61,7 +63,7 @@ public final class MessageDialog {
         dialog.getRootPane().setDefaultButton(close);
         dialog.pack();
         dialog.setLocationRelativeTo(parent);
-        dialog.setVisible(true);
+        ScrimDialog.show(dialog);
     }
 
     private static String escape(String value) {

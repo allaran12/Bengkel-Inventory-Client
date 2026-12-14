@@ -25,6 +25,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 
 public final class TableStyle {
+    private static final String HOVER_COLUMN = "inventaris.hoverColumn";
     private static final String HOVER_ROW = "inventaris.hoverRow";
     private static final String HOVER_ANIMATION = "inventaris.hoverAnimation";
     private static final Color[] HOVER_PALETTE =
@@ -69,10 +70,23 @@ public final class TableStyle {
         table.setDefaultRenderer(Object.class, new CellRenderer());
         table.setDefaultRenderer(Number.class, new CellRenderer());
         MouseAdapter hover = new MouseAdapter() {
-            @Override public void mouseMoved(MouseEvent event) { setHoveredRow(table, table.rowAtPoint(event.getPoint())); }
-            @Override public void mouseExited(MouseEvent event) { setHoveredRow(table, -1); }
+            private final java.awt.Cursor ordinary = table.getCursor();
+
+            @Override public void mouseMoved(MouseEvent event) {
+                int row = table.rowAtPoint(event.getPoint()), column = table.columnAtPoint(event.getPoint());
+                setHoveredCell(table, row, column);
+                boolean action = row >= 0 && column >= 0 && table.getColumnModel().getColumn(column)
+                        .getCellRenderer() instanceof ActionCell;
+                table.setCursor(action ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR) : ordinary);
+            }
+
+            @Override public void mouseExited(MouseEvent event) {
+                setHoveredCell(table, -1, -1);
+                table.setCursor(ordinary);
+            }
         };
         table.putClientProperty(HOVER_ROW, -1);
+        table.putClientProperty(HOVER_COLUMN, -1);
         table.putClientProperty(HOVER_ANIMATION, new RowHover(table));
         table.addMouseMotionListener(hover);
         table.addMouseListener(hover);
@@ -134,9 +148,14 @@ public final class TableStyle {
                 + insets.left + insets.right > width ? PlainText.tooltip(text) : null;
     }
 
-    private static void setHoveredRow(JTable table, int row) {
+    private static void setHoveredCell(JTable table, int row, int column) {
+        int previousColumn = (int) table.getClientProperty(HOVER_COLUMN);
+        table.putClientProperty(HOVER_COLUMN, column);
         int previous = (int) table.getClientProperty(HOVER_ROW);
-        if (previous == row) return;
+        if (previous == row) {
+            if (previousColumn != column) repaintRow(table, row);
+            return;
+        }
         table.putClientProperty(HOVER_ROW, row);
         if (table.getClientProperty(HOVER_ANIMATION) instanceof RowHover hover) hover.move(previous, row);
     }
@@ -210,7 +229,11 @@ public final class TableStyle {
         public ActionCell(String label) {
             super(new GridBagLayout());
             button = new PillButton(label);
-            PillButton.small(button, "soft");
+            PillButton.small(button, switch (label) {
+                case "Hapus" -> "remove";
+                case "Catat Pembelian" -> "soft-action";
+                default -> "soft";
+            });
             add(button);
         }
 
@@ -218,7 +241,9 @@ public final class TableStyle {
                 boolean focused, int row, int column) {
             setBackground(rowBackground(table, row, selected));
             setBorder(focused ? BorderFactory.createLineBorder(UiColors.PRIMARY) : null);
-            button.getModel().setRollover(focused || getBackground().equals(UiColors.SURFACE_HOVER));
+            boolean hovered = isHovered(table, row) && Integer.valueOf(column).equals(table.getClientProperty(HOVER_COLUMN));
+            if (hovered && "Catat Pembelian".equals(button.getText())) setBackground(UiColors.TABLE_SELECT);
+            button.getModel().setRollover(hovered || focused);
             return this;
         }
     }

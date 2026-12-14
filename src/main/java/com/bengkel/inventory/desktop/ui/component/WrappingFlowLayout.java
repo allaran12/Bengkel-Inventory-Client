@@ -9,7 +9,11 @@ import java.awt.FlowLayout;
 
 public final class WrappingFlowLayout extends FlowLayout {
     public WrappingFlowLayout() {
-        super(LEFT, UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.XS));
+        this(LEFT, UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.XS));
+    }
+
+    public WrappingFlowLayout(int alignment, int horizontalGap, int verticalGap) {
+        super(alignment, horizontalGap, verticalGap);
     }
 
     @Override public Dimension preferredLayoutSize(Container target) {

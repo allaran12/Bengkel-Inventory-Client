@@ -7,7 +7,9 @@ import com.bengkel.inventory.desktop.ui.motion.Animation;
 import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
 import com.bengkel.inventory.desktop.ui.motion.Easing;
 import com.formdev.flatlaf.util.UIScale;
-import java.awt.AlphaComposite;
+import com.bengkel.inventory.desktop.ui.motion.MotionPaint;
+import java.awt.Component;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -27,6 +29,9 @@ public final class Toast extends RoundedPanel {
     private static final String ACTIVE_TOAST = Toast.class.getName();
     private final JLayeredPane layer;
     private final Timer timer;
+    private final Component footer;
+    private final JButton close = new JButton("×");
+    private int restingY;
     private final JTextArea text = new JTextArea();
     private final ComponentAdapter repositionOnResize = new ComponentAdapter() {
         @Override public void componentResized(ComponentEvent event) { reposition(); }
@@ -35,7 +40,7 @@ public final class Toast extends RoundedPanel {
     private float opacity;
     private boolean dismissing;
 
-    private Toast(JLayeredPane layer, String message, Type type) {
+    private Toast(JLayeredPane layer, String message, Type type, Component footer) {
         super(switch (type) {
             case SUCCESS -> UiColors.SUCCESS;
             case ERROR -> UiColors.DANGER;
@@ -43,6 +48,7 @@ public final class Toast extends RoundedPanel {
             case WARNING -> UiColors.LOW_STOCK_BG;
         }, UiSpacing.SM);
         this.layer = layer;
+        this.footer = footer;
         setLayout(new BorderLayout(UIScale.scale(UiSpacing.SM), 0));
         setShadow(false);
         setOutline(null);
@@ -68,7 +74,6 @@ public final class Toast extends RoundedPanel {
             check.setForeground(foreground);
             add(check, BorderLayout.WEST);
         }
-        JButton close = new JButton("×");
         PillButton.small(close, "secondary");
         close.setToolTipText("Tutup notifikasi");
         close.getAccessibleContext().setAccessibleName("Tutup notifikasi");
@@ -79,8 +84,12 @@ public final class Toast extends RoundedPanel {
     }
 
     public static Toast show(JLayeredPane layer, String message, Type type) {
+        return show(layer, message, type, null);
+    }
+
+    public static Toast show(JLayeredPane layer, String message, Type type, Component footer) {
         if (layer.getClientProperty(ACTIVE_TOAST) instanceof Toast old) old.removeToast();
-        Toast toast = new Toast(layer, message, type);
+        Toast toast = new Toast(layer, message, type, footer);
         layer.putClientProperty(ACTIVE_TOAST, toast);
         layer.add(toast, JLayeredPane.DRAG_LAYER);
         layer.addComponentListener(toast.repositionOnResize);
@@ -95,24 +104,31 @@ public final class Toast extends RoundedPanel {
         int width = Math.max(1, Math.min(UIScale.scale(460), layer.getWidth() - 2 * margin));
         text.setSize(Math.max(1, width - UIScale.scale(82)), Short.MAX_VALUE);
         int height = Math.max(UIScale.scale(48), getPreferredSize().height);
+        int bottom = layer.getHeight();
+        if (footer != null && footer.isShowing()) {
+            bottom = Math.min(bottom, SwingUtilities.convertPoint(footer, 0, 0, layer).y);
+        }
+        restingY = Math.max(0, bottom - height - margin);
         int offset = Math.round(UIScale.scale(UiSpacing.MD) * (1 - opacity));
-        setBounds(Math.max(0, layer.getWidth() - width - margin),
-                Math.max(0, layer.getHeight() - height - margin + offset), width, height);
+        setBounds(Math.max(0, layer.getWidth() - width - margin), restingY + offset, width, height);
     }
 
     private void showProgress(double value) {
         opacity = (float) value;
-        int y = layer.getHeight() - getHeight() - UIScale.scale(UiSpacing.LG)
-                + Math.round(UIScale.scale(UiSpacing.MD) * (1 - opacity));
+        int y = restingY + Math.round(UIScale.scale(UiSpacing.MD) * (1 - opacity));
         setLocation(getX(), Math.max(0, y));
         repaint();
     }
 
     @Override public void paint(Graphics graphics) {
         Graphics2D copy = (Graphics2D) graphics.create();
-        copy.setComposite(AlphaComposite.SrcOver.derive(opacity));
+        copy.setComposite(MotionPaint.alpha(opacity));
         super.paint(copy);
         copy.dispose();
+    }
+
+    @Override public boolean contains(int x, int y) {
+        return close.getBounds().contains(x, y);
     }
 
     private void dismiss() {

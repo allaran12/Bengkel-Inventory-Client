@@ -12,7 +12,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.event.FocusEvent;
+import com.bengkel.inventory.desktop.ui.motion.FocusRing;
 import javax.swing.BorderFactory;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
@@ -26,8 +26,7 @@ public final class SidebarNavButton extends JToggleButton {
     private Animation transition;
     private double hover;
     private double target;
-    private boolean keyboardFocus;
-    private final java.awt.BasicStroke focusStroke = new java.awt.BasicStroke(UIScale.scale(UiMetrics.FOCUS_WIDTH));
+    private final FocusRing focus = new FocusRing(this, UiColors.ON_PRIMARY, UiSpacing.SIDEBAR_ITEM_RADIUS, true);
 
     public SidebarNavButton(String label, String resource) {
         super(label);
@@ -64,12 +63,6 @@ public final class SidebarNavButton extends JToggleButton {
         }, () -> { });
     }
 
-    @Override protected void processFocusEvent(FocusEvent event) {
-        if (event.getID() == FocusEvent.FOCUS_GAINED) keyboardFocus = event.getCause() != FocusEvent.Cause.MOUSE_EVENT;
-        super.processFocusEvent(event);
-        repaint();
-    }
-
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D copy = (Graphics2D) graphics.create();
         copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -80,14 +73,9 @@ public final class SidebarNavButton extends JToggleButton {
             copy.setColor(Tween.color(HOVER_COLORS, hover));
             copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, height, arc, arc);
         }
-        if (hasFocus() && keyboardFocus) {
-            copy.setColor(UiColors.SIDEBAR_TEXT);
-            copy.setStroke(focusStroke);
-            copy.drawRoundRect(inset / 2, inset / 2, getWidth() - inset - 1,
-                    getHeight() - inset - 1, arc, arc);
-        }
         copy.dispose();
         super.paintComponent(graphics);
+        focus.paint(graphics);
     }
 
     @Override public void removeNotify() {

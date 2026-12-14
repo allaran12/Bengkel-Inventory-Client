@@ -9,7 +9,6 @@ import com.bengkel.inventory.desktop.config.UiTypography;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.FlowLayout;
-import java.awt.Frame;
 import java.awt.event.KeyEvent;
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
@@ -42,7 +41,8 @@ public final class ConfirmDialog {
 
     private static boolean confirm(java.awt.Component parent, String title, String detail, String confirmLabel,
             boolean danger, String requiredText) {
-        Frame owner = javax.swing.JOptionPane.getFrameForComponent(parent);
+        java.awt.Window owner = SwingUtilities.getWindowAncestor(parent);
+        if (parent instanceof java.awt.Window window) owner = window;
         JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         RoundedPanel content = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.DIALOG_RADIUS);
@@ -82,10 +82,11 @@ public final class ConfirmDialog {
         }
         PillButton.style(confirm, danger ? "danger" : "primary");
         confirm.addActionListener(event -> {
+            if (ScrimDialog.isClosing(dialog)) return;
             confirmed[0] = true;
-            dialog.dispose();
+            ScrimDialog.close(dialog);
         });
-        cancel.addActionListener(event -> dialog.dispose());
+        cancel.addActionListener(event -> ScrimDialog.close(dialog));
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
         actions.setOpaque(false);
         actions.add(cancel);
@@ -99,7 +100,7 @@ public final class ConfirmDialog {
         actionMap.put("cancel", new AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent event) {
-                dialog.dispose();
+                ScrimDialog.close(dialog);
             }
         });
         dialog.pack();

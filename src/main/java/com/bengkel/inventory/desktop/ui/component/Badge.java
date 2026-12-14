@@ -41,6 +41,11 @@ public class Badge extends JLabel {
     }
 
     @Override protected void paintComponent(Graphics graphics) {
+        paintSurface(graphics);
+        super.paintComponent(graphics);
+    }
+
+    protected final void paintSurface(Graphics graphics) {
         Graphics2D copy = (Graphics2D) graphics.create();
         copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         copy.setColor(fill);
@@ -48,6 +53,5 @@ public class Badge extends JLabel {
         copy.setColor(outline);
         copy.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, getHeight(), getHeight());
         copy.dispose();
-        super.paintComponent(graphics);
     }
 }

@@ -12,6 +12,8 @@ import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.BackupDto;
 import com.bengkel.inventory.desktop.ui.component.ConfirmDialog;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
+import com.bengkel.inventory.desktop.ui.component.LoadingOverlay;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
 import com.bengkel.inventory.desktop.config.UiMetrics;
@@ -46,7 +48,6 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.LayoutFocusTraversalPolicy;
@@ -155,6 +156,7 @@ public final class ProfileDrawer extends JPanel {
         addLeft(card, note("Simpan salinan seluruh data. Disarankan setiap hari kerja."));
         card.add(Box.createVerticalStrut(UiSpacing.SM));
         create.addActionListener(event -> createBackup());
+        create.setMaximumSize(new Dimension(Integer.MAX_VALUE, create.getPreferredSize().height));
         addLeft(card, create);
         card.add(Box.createVerticalStrut(UiSpacing.MD));
         addLeft(card, heading("Cadangan terakhir dari komputer ini"));
@@ -170,7 +172,7 @@ public final class ProfileDrawer extends JPanel {
         warning.setShadow(false);
         warning.setLayout(new BorderLayout());
         warning.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
-        JLabel warningText = note("Data saat ini akan diganti. Minta pengguna lain menghentikan transaksi selama pemulihan.");
+        JLabel warningText = note("Data saat ini akan diganti saat pemulihan dijalankan. Minta pengguna lain menghentikan transaksi selama pemulihan.");
         warningText.setForeground(UiColors.LOW_STOCK);
         warning.add(warningText);
         addLeft(card, warning);
@@ -179,8 +181,8 @@ public final class ProfileDrawer extends JPanel {
         label.setLabelFor(filename);
         addLeft(card, label);
         card.add(Box.createVerticalStrut(UiSpacing.XS));
-        filename.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiSpacing.XL));
-        filename.setPreferredSize(new Dimension(filename.getPreferredSize().width, UiSpacing.XL));
+        filename.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(UiSpacing.BUTTON_HEIGHT)));
+        filename.setPreferredSize(new Dimension(filename.getPreferredSize().width, UIScale.scale(UiSpacing.BUTTON_HEIGHT)));
         filename.putClientProperty("JTextField.placeholderText", "Pilih dari riwayat atau ketik nama file");
         addLeft(card, filename);
         card.add(Box.createVerticalStrut(UiSpacing.SM));
@@ -245,36 +247,34 @@ public final class ProfileDrawer extends JPanel {
     }
 
     private <T> void runOperation(Callable<T> operation, Consumer<T> onSuccess) {
-        JDialog progress = new JDialog(owner, Dialog.ModalityType.APPLICATION_MODAL);
-        progress.setUndecorated(true);
+        JDialog progress = new JDialog(owner, "Pemulihan data", Dialog.ModalityType.APPLICATION_MODAL);
         progress.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-        RoundedPanel panel = card();
-        panel.setLayout(new BorderLayout(0, UiSpacing.MD));
-        panel.add(heading("Sedang memproses… Mohon tunggu"), BorderLayout.NORTH);
-        JProgressBar indicator = new JProgressBar();
-        indicator.setIndeterminate(true);
-        panel.add(indicator, BorderLayout.SOUTH);
-        progress.setContentPane(panel);
+        progress.setContentPane(new LoadingOverlay("Memulihkan data…"));
         progress.pack();
         progress.setLocationRelativeTo(owner);
-        new SwingTask<>(operation, result -> {
-            progress.dispose();
-            if (owner.isDisplayable()) onSuccess.accept(result);
+        Runnable[] result = {() -> { }};
+        new SwingTask<>(operation, restored -> {
+            result[0] = () -> onSuccess.accept(restored);
+            ScrimDialog.close(progress);
         }, error -> {
-            progress.dispose();
-            if (!owner.isDisplayable()) return;
-            if (error instanceof ApiException apiError) {
-                if (apiError.status() == 401) return;
-                if ("TIMEOUT".equals(apiError.code())) {
-                    MessageDialog.error(owner, "Server belum memberikan hasil. Periksa log server sebelum mengulang proses.");
-                } else {
-                    MessageDialog.error(owner, apiError);
-                }
+            result[0] = () -> showRestoreError(error);
+            ScrimDialog.close(progress);
+        }, () -> { }).execute();
+        ScrimDialog.show(progress);
+        if (owner.isDisplayable()) result[0].run();
+    }
+
+    private void showRestoreError(Throwable error) {
+        if (error instanceof ApiException apiError) {
+            if (apiError.status() == 401) return;
+            if ("TIMEOUT".equals(apiError.code())) {
+                MessageDialog.error(owner, "Server belum memberikan hasil. Periksa log server sebelum mengulang proses.");
             } else {
-                MessageDialog.error(owner, "Proses gagal. Periksa koneksi server.");
+                MessageDialog.error(owner, apiError);
             }
-        }, progress::dispose).execute();
-        progress.setVisible(true);
+        } else {
+            MessageDialog.error(owner, "Proses gagal. Periksa koneksi server.");
+        }
     }
 
     private void showHistory(List<BackupDto> backups) {
@@ -285,7 +285,10 @@ public final class ProfileDrawer extends JPanel {
         recent.removeAll();
         for (BackupDto backup : backups) {
             if (recent.getComponentCount() > 0) recent.add(Box.createVerticalStrut(UiSpacing.XS));
-            JButton row = new JButton("<html>" + backup.filename() + "<br>" + description(backup) + "</html>");
+            var localDate = LocalDateTime.ofInstant(backup.createdAt(), JAKARTA).toLocalDate();
+            JButton row = new JButton("<html><b>Salinan Data " + DateFormatter.display(localDate)
+                    + "</b><br>" + description(backup) + "</html>");
+            row.setToolTipText(backup.filename());
             row.setFont(UiTypography.SMALL);
             row.setHorizontalAlignment(SwingConstants.LEFT);
             row.setBackground(UiColors.BG_APP);
@@ -325,7 +328,9 @@ public final class ProfileDrawer extends JPanel {
         long size = backup.sizeBytes();
         String readable = size >= 1048576 ? String.format(INDONESIAN, "%.1f MB", size / 1048576.0)
                 : size >= 1024 ? String.format(INDONESIAN, "%.1f KB", size / 1024.0) : size + " B";
-        return readable + " · " + DateFormatter.format(LocalDateTime.ofInstant(backup.createdAt(), JAKARTA));
+        var date = LocalDateTime.ofInstant(backup.createdAt(), JAKARTA);
+        return readable + " · " + DateFormatter.display(date.toLocalDate()) + ", "
+                + date.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + " WIB";
     }
 
     private static JButton action(String title, Color background) {

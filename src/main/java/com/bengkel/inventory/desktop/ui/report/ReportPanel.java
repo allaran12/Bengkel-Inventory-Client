@@ -2,6 +2,7 @@ package com.bengkel.inventory.desktop.ui.report;
 
 import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.api.ReportApi;
+import com.bengkel.inventory.desktop.api.SaleApi;
 import com.bengkel.inventory.desktop.api.ReportApi.Kind;
 import com.bengkel.inventory.desktop.api.ProductApi;
 import com.bengkel.inventory.desktop.api.CategoryApi;
@@ -10,6 +11,8 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
+import com.bengkel.inventory.desktop.ui.component.ValidationField;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -36,6 +39,8 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
 import javax.swing.DefaultComboBoxModel;
@@ -62,6 +67,7 @@ public class ReportPanel extends BasePagePanel {
     private final ProductApi productApi;
     private final CategoryApi categoryApi;
     private final SupplierApi supplierApi;
+    private final SaleApi saleApi;
     private final JTabbedPane tabs = new JTabbedPane();
     private final List<ReportTab> pages = new ArrayList<>();
     private static final int PROFIT_PAGE_SIZE = 100;
@@ -84,8 +90,14 @@ public class ReportPanel extends BasePagePanel {
         return totals;
     }
 
-    public ReportPanel(ReportApi api, ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi) {
-        super("", ""); this.api = api; this.productApi=productApi; this.categoryApi=categoryApi; this.supplierApi=supplierApi;
+    public ReportPanel(ReportApi api, ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
+                       SaleApi saleApi) {
+        super("", "");
+        this.api = api;
+        this.productApi = productApi;
+        this.categoryApi = categoryApi;
+        this.supplierApi = supplierApi;
+        this.saleApi = saleApi;
         for (Kind kind : Kind.values()) {
             ReportTab tab = new ReportTab(kind);
             pages.add(tab); tabs.addTab(tab.title, tab);
@@ -111,7 +123,23 @@ public class ReportPanel extends BasePagePanel {
             case PRODUCT, STOCK, CATEGORY, SUPPLIER, PURCHASE, SALE -> true;
         };
     }
-    @Override protected void refreshData() { pages.get(tabs.getSelectedIndex()).load(); }
+
+    @Override public boolean onDataChanged(AppEventBus.DataChanged event) {
+        if (event.jenis() == AppEventBus.Kind.SALE) {
+            for (ReportTab tab : pages) {
+                if (tab.kind != Kind.PROFIT) continue;
+                if (tab.countsTask != null) tab.countsTask.cancel(true);
+                tab.itemCounts.clear();
+            }
+        }
+        return super.onDataChanged(event);
+    }
+
+    @Override protected void refreshData() {
+        ReportTab selected = pages.get(tabs.getSelectedIndex());
+        selected.loadedProfitFilter = null;
+        selected.load();
+    }
 
     private final class ReportTab extends JPanel {
         private final Kind kind;
@@ -125,19 +153,28 @@ public class ReportPanel extends BasePagePanel {
         private final JLabel pageInfo = new JLabel("Belum dimuat");
         private final JButton previous = new JButton("Sebelumnya");
         private final JButton next = new JButton("Berikutnya");
-        private final ReportTableModel model = new ReportTableModel();
-        private final JTable reportTable = new JTable(model);
+        private final ReportTableModel model;
+        private final JTable reportTable;
         private final JButton show = new JButton("Tampilkan");
         private final JButton export = new JButton("Ekspor CSV");
         private final JLabel[] profitValues = new JLabel[3];
         private ProfitFilter loadedProfitFilter;
         private SwingTask<BigDecimal[]> profitTask;
+        private SwingTask<Map<Long, Integer>> countsTask;
+        private final LinkedHashMap<Long, Integer> itemCounts = new LinkedHashMap<>();
+        private int requestSequence;
         private int page;
         private int pagesTotal;
         private String sort;
 
         ReportTab(Kind kind) {
             super(new BorderLayout(UiSpacing.MD, UiSpacing.MD)); this.kind = kind;
+            model = new ReportTableModel(kind == Kind.PROFIT);
+            reportTable = new MotionTable(model);
+            addHierarchyListener(event -> {
+                if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
+                        && !isShowing() && countsTask != null) countsTask.cancel(true);
+            });
             title = switch (kind) {
                 case STOCK -> "Stok"; case PURCHASES -> "Pembelian"; case SALES -> "Penjualan";
                 case PROFIT -> "Keuntungan"; case PRICE_HISTORIES -> "Perubahan Harga";
@@ -145,14 +182,16 @@ public class ReportPanel extends BasePagePanel {
             sort=kind==Kind.STOCK?"namaBarang,asc":"tanggal,desc";
             setOpaque(false);
             JPanel filters = new JPanel(new WrappingFlowLayout()); filters.setOpaque(false);
-            filters.add(new JLabel("Periode")); filters.add(start); filters.add(new JLabel("s.d.")); filters.add(end);
+            filters.add(new JLabel("Periode")); filters.add(ValidationField.wrap(start)); filters.add(new JLabel("s.d.")); filters.add(ValidationField.wrap(end));
             filters.add(product); filters.add(category); filters.add(supplier);
             if (kind == Kind.STOCK) { stockStatus.setSelectedIndex(0); filters.add(stockStatus); }
             PillButton.style(show, "secondary");
             PillButton.small(previous, "secondary");
             PillButton.small(next, "secondary");
             show.addActionListener(e -> { page=0; loadedProfitFilter = null; load(); }); filters.add(show);
-            PillButton.style(export, "primary"); export.addActionListener(e -> export()); filters.add(export);
+            PillButton.style(export, "primary");
+            export.setIcon(PillButton.outlineIcon("download.svg", UiColors.ON_PRIMARY));
+            export.addActionListener(e -> export()); filters.add(export);
             JTable table = reportTable; TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
             DefaultTableCellRenderer moneyRenderer = new TableStyle.CellRenderer() {
                 @Override protected void setValue(Object value) {
@@ -166,7 +205,10 @@ public class ReportPanel extends BasePagePanel {
                     if (viewColumn < 0) continue;
                     var view = table.getColumnModel().getColumn(viewColumn);
                     String key = model.getKeyAt(column);
-                    if ("stockStatus".equals(key) || "status".equals(key)) {
+                    if ("profitItemCount".equals(key)) {
+                        view.setCellRenderer(new BadgeCellRenderer());
+                        TableStyle.align(table, viewColumn, SwingConstants.CENTER);
+                    } else if ("stockStatus".equals(key) || "status".equals(key)) {
                         view.setCellRenderer(new BadgeCellRenderer());
                         TableStyle.align(table, viewColumn, javax.swing.SwingConstants.CENTER);
                         view.setMinWidth(com.formdev.flatlaf.util.UIScale.scale(106));
@@ -192,8 +234,17 @@ public class ReportPanel extends BasePagePanel {
                     }
                 }
             }));
-            table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter(){
-                @Override public void mouseClicked(java.awt.event.MouseEvent event){int column=table.getColumnModel().getColumnIndexAtX(event.getX());if(column<0||column>=model.getColumnCount())return;String key=model.getKeyAt(table.convertColumnIndexToModel(column));if(key==null)return;String current=sort.substring(sort.indexOf(',')+1);sort=key+","+(current.equalsIgnoreCase("asc")?"desc":"asc");page=0;load();}
+            table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent event) {
+                    int column = table.columnAtPoint(event.getPoint());
+                    if (column < 0 || !show.isEnabled()) return;
+                    String key = model.getKeyAt(table.convertColumnIndexToModel(column));
+                    if ("profitItemCount".equals(key)) return;
+                    String direction = sort.equals(key + ",asc") ? "desc" : "asc";
+                    sort = key + "," + direction;
+                    page = 0;
+                    load();
+                }
             });
             JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0)); footer.setOpaque(false);
             previous.addActionListener(e -> { if(page>0){page--;load();} });
@@ -252,22 +303,54 @@ public class ReportPanel extends BasePagePanel {
             String from=start.getText().trim(),to=end.getText().trim(); Long productId=selected(product),categoryId=selected(category),supplierId=selected(supplier);
             if (kind == Kind.PROFIT) refreshProfit(new ProfitFilter(from, to, productId, categoryId, supplierId));
             int requestedPage=page;
+            int sequence = ++requestSequence;
+            if (countsTask != null) countsTask.cancel(true);
             show.setEnabled(false);
             String requestedSort=sort;
             new SwingTask<>(()->api.find(kind,from,to,productId,categoryId,supplierId,requestedPage,20,stockFilter,requestedSort),
-                    this::loaded,error->{show.setEnabled(true);JOptionPane.showMessageDialog(this,PlainText.label(error.getMessage()),"Laporan gagal dimuat",JOptionPane.ERROR_MESSAGE);},
-                    ()->show.setEnabled(true)).execute();
+                    result -> {
+                        if (sequence == requestSequence) loaded(result);
+                    }, error -> {
+                        if (sequence == requestSequence) JOptionPane.showMessageDialog(this, PlainText.label(error.getMessage()),
+                                "Laporan gagal dimuat", JOptionPane.ERROR_MESSAGE);
+                    }, () -> {
+                        if (sequence == requestSequence) show.setEnabled(true);
+                    }).execute();
         }
         void loaded(PageDto<JsonNode> result) {
+            model.itemCounts = Map.copyOf(itemCounts);
             model.setRows(result.content());
-            if (kind == Kind.PROFIT && model.getColumnCount() > 0 && "id".equals(model.getKeyAt(0))) {
-                JTable table = reportTable;
-                table.removeColumn(table.getColumnModel().getColumn(0));
-            }
+            if (kind == Kind.PROFIT && isShowing()) loadItemCounts(result.content(), requestSequence);
             page=result.page(); pagesTotal=result.totalPages();
             pageInfo.setText("Halaman "+(pagesTotal==0?0:page+1)+" dari "+pagesTotal+" · "+result.totalElements()+" baris");
             previous.setEnabled(page>0); next.setEnabled(page+1<pagesTotal);
         }
+        private void loadItemCounts(List<JsonNode> rows, int sequence) {
+            List<Long> ids = rows.stream().map(row -> row.path("id").asLong()).filter(id -> id > 0)
+                    .distinct().filter(id -> !itemCounts.containsKey(id)).toList();
+            if (ids.isEmpty()) return;
+            countsTask = new SwingTask<>(() -> {
+                Map<Long, Integer> counts = new LinkedHashMap<>();
+                for (long id : ids) {
+                    if (Thread.currentThread().isInterrupted()) break;
+                    try {
+                        var detail = saleApi.findById(id);
+                        if (detail.details() != null) counts.put(id, detail.details().size());
+                    } catch (ApiException error) {
+                        if (error.status() != 404) break;
+                    }
+                }
+                return counts;
+            }, counts -> {
+                if (sequence != requestSequence || !isShowing()) return;
+                itemCounts.putAll(counts);
+                while (itemCounts.size() > 300) itemCounts.pollFirstEntry();
+                model.setItemCounts(itemCounts);
+            }, error -> System.getLogger(getClass().getName()).log(System.Logger.Level.DEBUG,
+                    "Jumlah barang laporan belum dapat dimuat"), () -> { });
+            countsTask.execute();
+        }
+
         void setOptions(FilterOptions options) {
             product.setModel(model(null,"Semua barang",options.products().stream().map(p->new FilterOption(p.id(),p.kodeBarang()+" — "+p.namaBarang())).toList()));
             category.setModel(model(null,"Semua kategori",options.categories().stream().map(c->new FilterOption(c.id(),c.namaKategori())).toList()));
@@ -280,8 +363,10 @@ public class ReportPanel extends BasePagePanel {
         Long selected(JComboBox<FilterOption> combo) { FilterOption option=(FilterOption)combo.getSelectedItem(); return option==null?null:option.id(); }
         boolean validDates() {
             try { LocalDate a=LocalDate.parse(start.getText().trim()); LocalDate b=LocalDate.parse(end.getText().trim());
-                if(b.isBefore(a)) throw new IllegalArgumentException(); return true;
-            } catch(RuntimeException ex) { JOptionPane.showMessageDialog(this,"Periode harus memakai format YYYY-MM-DD dan tanggal akhir tidak lebih awal.","Periode tidak valid",JOptionPane.WARNING_MESSAGE); return false; }
+                if (b.isBefore(a)) throw new IllegalArgumentException();
+                ValidationField.clear(start); ValidationField.clear(end);
+                return true;
+            } catch(RuntimeException ex) { ValidationField.reject(end); JOptionPane.showMessageDialog(this,"Periode harus memakai format YYYY-MM-DD dan tanggal akhir tidak lebih awal.","Periode tidak valid",JOptionPane.WARNING_MESSAGE); return false; }
         }
         void export() {
             if(!validDates())return;
@@ -292,22 +377,25 @@ public class ReportPanel extends BasePagePanel {
             if(chooser.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
             Path file=chooser.getSelectedFile().toPath(); if(!file.getFileName().toString().toLowerCase().endsWith(".csv"))file=file.resolveSibling(file.getFileName()+".csv");
             Path target=file;
-            export.setEnabled(false);
+            PillButton.saving(export, "Mengekspor…");
             new SwingTask<>(()->{String csv=api.exportCsv(kind,from,to,productId,categoryId,supplierId,stockFilter);Files.writeString(target,csv,StandardCharsets.UTF_8);return target;},
                     saved -> {
-                        export.setText("CSV Diekspor ✓");
-                        PillButton.style(export, "success");
+                        PillButton.complete(export, "CSV Diekspor", true);
                         com.bengkel.inventory.desktop.ui.component.Toast.show(getRootPane().getLayeredPane(),
                                 "File CSV tersimpan! Siap dibuka di Excel untuk rekap bulanan pemilik.",
                                 com.bengkel.inventory.desktop.ui.component.Toast.Type.SUCCESS);
                         javax.swing.Timer reset = new javax.swing.Timer(2000, event -> {
                             export.setText("Ekspor CSV");
                             PillButton.style(export, "primary");
+                            export.setIcon(PillButton.outlineIcon("download.svg", UiColors.ON_PRIMARY));
                             export.setEnabled(true);
                         });
                         reset.setRepeats(false);
                         reset.start();
                     }, error -> {
+                        PillButton.style(export, "primary");
+                        export.setIcon(PillButton.outlineIcon("download.svg", UiColors.ON_PRIMARY));
+                        export.setText("Ekspor CSV");
                         export.setEnabled(true);
                         JOptionPane.showMessageDialog(this, PlainText.label(error.getMessage()), "Ekspor gagal", JOptionPane.ERROR_MESSAGE);
                     }, () -> { }).execute();
@@ -323,8 +411,30 @@ public class ReportPanel extends BasePagePanel {
     }
 
     static final class ReportTableModel extends AbstractTableModel {
-        private List<JsonNode> rows=List.of(); private List<String> columns=List.of();
-        void setRows(List<JsonNode> rows){this.rows=List.copyOf(rows);this.columns=rows.isEmpty()?List.of():new ArrayList<>(){{rows.get(0).fieldNames().forEachRemaining(this::add);}};fireTableStructureChanged();}
+        private final boolean profit;
+        private List<JsonNode> rows = List.of();
+        private List<String> columns = List.of();
+        private Map<Long, Integer> itemCounts = Map.of();
+
+        ReportTableModel() { this(false); }
+        ReportTableModel(boolean profit) { this.profit = profit; }
+
+        void setItemCounts(Map<Long, Integer> counts) {
+            itemCounts = Map.copyOf(counts);
+            if (!rows.isEmpty()) fireTableRowsUpdated(0, rows.size() - 1);
+        }
+
+        void setRows(List<JsonNode> rows) {
+            this.rows = List.copyOf(rows);
+            List<String> next = new ArrayList<>();
+            if (profit) next.addAll(List.of("nomorTransaksi", "tanggal", "profitItemCount", "total", "totalModal", "totalKeuntungan"));
+            else if (!rows.isEmpty()) rows.getFirst().fieldNames().forEachRemaining(next::add);
+            if (columns.equals(next)) fireTableDataChanged();
+            else {
+                columns = List.copyOf(next);
+                fireTableStructureChanged();
+            }
+        }
         @Override public int getRowCount(){return rows.size();}
         @Override public int getColumnCount(){return columns.size();}
         String getKeyAt(int column){return columns.get(column);}
@@ -338,7 +448,7 @@ public class ReportPanel extends BasePagePanel {
                 case "namaBarang" -> "Barang";
                 case "namaKategori" -> "Kategori";
                 case "namaSupplier" -> "Supplier";
-                case "jumlahBarang" -> "Jumlah";
+                case "jumlahBarang", "profitItemCount" -> "Jumlah";
                 case "totalModal" -> "Modal";
                 case "totalKeuntungan" -> "Keuntungan";
                 case "hargaBeli" -> "Harga Beli";
@@ -361,12 +471,18 @@ public class ReportPanel extends BasePagePanel {
         }
 
         @Override public Object getValueAt(int row, int column) {
-            JsonNode value = rows.get(row).get(getKeyAt(column));
+            JsonNode data = rows.get(row);
+            String key = getKeyAt(column);
+            if ("profitItemCount".equals(key)) {
+                Integer count = itemCounts.get(data.path("id").asLong());
+                return count == null ? "—" : count + " barang";
+            }
+            JsonNode value = data.get(key);
             if (value == null || value.isNull()) return "—";
             if (getColumnClass(column) == BigDecimal.class && value.isNumber()) return value.decimalValue();
             String text = value.isTextual() ? value.asText() : value.toString();
             return switch (getKeyAt(column)) {
-                case "tanggal" -> formatDate(text);
+                case "tanggal" -> formatDate(text, profit);
                 case "stockStatus" -> switch (text) {
                     case "SAFE" -> "Aman";
                     case "LOW" -> "Stok Rendah";
@@ -384,9 +500,10 @@ public class ReportPanel extends BasePagePanel {
             };
         }
 
-        private static String formatDate(String value) {
+        private static String formatDate(String value, boolean dateOnly) {
             try {
-                return DateFormatter.format(LocalDateTime.parse(value));
+                var dateTime = LocalDateTime.parse(value);
+                return dateOnly ? DateFormatter.display(dateTime.toLocalDate()) : DateFormatter.display(dateTime);
             } catch (DateTimeParseException exception) {
                 return value;
             }

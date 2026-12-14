@@ -1,5 +1,6 @@
 package com.bengkel.inventory.desktop.ui.login;
 
+import com.bengkel.inventory.desktop.ui.component.WindowSizing;
 import com.bengkel.inventory.desktop.api.ApiClient;
 import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.api.AuthApi;
@@ -11,6 +12,7 @@ import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import java.util.Arrays;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.session.UserSession;
@@ -62,10 +64,10 @@ public class LoginFrame extends JFrame {
         this.onLogin = onLogin;
         PillButton.style(settings, "link");
         settings.setFont(UiTypography.SMALL);
-        settings.addActionListener(event -> new ServerSettingsDialog(this, apiClient.config(), onSettings).setVisible(true));
+        settings.addActionListener(event -> ScrimDialog.show(new ServerSettingsDialog(this, apiClient.config(), onSettings)));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(UIScale.scale(UiSpacing.LOGIN_WINDOW_MIN_WIDTH), UIScale.scale(UiSpacing.LOGIN_WINDOW_MIN_HEIGHT)));
-        setSize(UIScale.scale(UiSpacing.LOGIN_WINDOW_WIDTH), UIScale.scale(UiSpacing.LOGIN_WINDOW_HEIGHT));
+        setMinimumSize(WindowSizing.withinScreen(this, UiSpacing.LOGIN_WINDOW_MIN_WIDTH, UiSpacing.LOGIN_WINDOW_MIN_HEIGHT));
+        setSize(WindowSizing.withinScreen(this, UiSpacing.LOGIN_WINDOW_WIDTH, UiSpacing.LOGIN_WINDOW_HEIGHT));
         setContentPane(buildContent());
         getRootPane().setDefaultButton(submit);
         getRootPane().putClientProperty("JComponent.arc", UiSpacing.CARD_RADIUS);

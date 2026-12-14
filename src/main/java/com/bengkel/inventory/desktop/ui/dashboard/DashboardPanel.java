@@ -19,13 +19,13 @@ import com.bengkel.inventory.desktop.ui.component.StatCard;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.bengkel.inventory.desktop.ui.component.SegmentedControl;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
+import com.bengkel.inventory.desktop.ui.component.DateRangeDialog;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.MoneyFormatter;
 import com.bengkel.inventory.desktop.util.SwingTask;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.formdev.flatlaf.util.UIScale;
-import com.github.lgooddatepicker.components.DatePicker;
-import com.github.lgooddatepicker.components.DatePickerSettings;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -35,7 +35,6 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -43,7 +42,6 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -80,6 +78,12 @@ public final class DashboardPanel extends BasePagePanel {
     private final Consumer<String> navigate;
     private final Consumer<LowStockItemDto> recordPurchase;
     private final Consumer<Boolean> onConnectivity;
+    private final Runnable onReconnect;
+    private int loadSequence;
+    private List<LowStockItemDto> renderedStock;
+    private List<RecentTransactionDto> renderedTransactions;
+    private JPanel stockHeading;
+    private JPanel recentHeading;
     private final JPanel content = new JPanel(new BorderLayout(UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.MD)));
     private JScrollPane dashboardScroller;
     private final JLabel rangeLabel = new JLabel();
@@ -178,11 +182,17 @@ public final class DashboardPanel extends BasePagePanel {
 
     public DashboardPanel(DashboardApi dashboardApi, Consumer<String> navigate,
             Consumer<LowStockItemDto> recordPurchase, Consumer<Boolean> onConnectivity) {
+        this(dashboardApi, navigate, recordPurchase, onConnectivity, () -> { });
+    }
+
+    public DashboardPanel(DashboardApi dashboardApi, Consumer<String> navigate,
+            Consumer<LowStockItemDto> recordPurchase, Consumer<Boolean> onConnectivity, Runnable onReconnect) {
         super("", "");
         this.dashboardApi = dashboardApi;
         this.navigate = navigate;
         this.recordPurchase = recordPurchase;
         this.onConnectivity = onConnectivity;
+        this.onReconnect = onReconnect;
         LocalDate today = LocalDate.now();
         startDate = today.withDayOfMonth(1);
         endDate = today.withDayOfMonth(today.lengthOfMonth());
@@ -252,58 +262,11 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private boolean chooseCustomPeriod() {
-        DatePickerSettings fromSettings = datePickerSettings();
-        DatePickerSettings toSettings = datePickerSettings();
-        DatePicker from = new DatePicker(fromSettings);
-        DatePicker to = new DatePicker(toSettings);
-        from.setDate(startDate);
-        to.setDate(endDate);
-        styleDatePicker(from);
-        styleDatePicker(to);
-
-        JPanel range = new JPanel(new GridLayout(1, 2, UiSpacing.MD, 0));
-        range.setOpaque(false);
-        range.add(datePickerBox("Dari tanggal", from));
-        range.add(datePickerBox("Sampai tanggal", to));
-        int result = JOptionPane.showConfirmDialog(this, range, "Pilih rentang tanggal",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (result != JOptionPane.OK_OPTION) return false;
-        LocalDate selectedStart = from.getDate();
-        LocalDate selectedEnd = to.getDate();
-        if (selectedStart == null || selectedEnd == null || selectedEnd.isBefore(selectedStart)) {
-            JOptionPane.showMessageDialog(this, "Pilih rentang tanggal yang valid.",
-                    "Tanggal tidak valid", JOptionPane.WARNING_MESSAGE);
-            return false;
-        }
-        startDate = selectedStart;
-        endDate = selectedEnd;
+        var selected = DateRangeDialog.choose(this, new DateRangeDialog.Range(startDate, endDate), false);
+        if (selected == null) return false;
+        startDate = selected.from();
+        endDate = selected.to();
         return true;
-    }
-
-    private static DatePickerSettings datePickerSettings() {
-        DatePickerSettings settings = new DatePickerSettings();
-        settings.setLocale(Locale.forLanguageTag("id-ID"));
-        settings.setAllowKeyboardEditing(false);
-        return settings;
-    }
-
-    private static RoundedPanel datePickerBox(String label, DatePicker picker) {
-        RoundedPanel box = new RoundedPanel();
-        box.setShadow(false);
-        box.setLayout(new BorderLayout(UiSpacing.SM, UiSpacing.SM));
-        box.setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.MD, UiSpacing.MD, UiSpacing.MD));
-        JLabel title = new JLabel(label);
-        title.setFont(UiTypography.SMALL);
-        title.setForeground(UiColors.TEXT_SECONDARY);
-        box.add(title, BorderLayout.NORTH);
-        box.add(picker, BorderLayout.CENTER);
-        return box;
-    }
-
-    private static void styleDatePicker(DatePicker picker) {
-        PillButton.styleCalendar(picker);
-        picker.getComponentDateTextField().setFont(UiTypography.BODY);
-        picker.getComponentDateTextField().setPreferredSize(new Dimension(UIScale.scale(160), UIScale.scale(UiSpacing.INPUT_HEIGHT)));
     }
 
     private void updateRangeLabel() {
@@ -311,6 +274,10 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private void loadData() {
+        int sequence = ++loadSequence;
+        LocalDate requestedStart = startDate;
+        LocalDate requestedEnd = endDate;
+        onReconnect.run();
         refreshButton.setEnabled(false);
         if (refreshMotion != null) refreshMotion.cancel();
         long loading = shimmerDelay.begin(() -> {
@@ -326,14 +293,22 @@ public final class DashboardPanel extends BasePagePanel {
             refreshButton.repaint();
         });
         new SwingTask<>(
-                () -> dashboardApi.getSummary(Optional.of(startDate), Optional.of(endDate)),
-                result -> { onConnectivity.accept(true); summary = result; setContent(dashboardScroller); render(); },
+                () -> dashboardApi.getSummary(Optional.of(requestedStart), Optional.of(requestedEnd)),
+                result -> {
+                    if (sequence != loadSequence) return;
+                    onConnectivity.accept(true);
+                    summary = result;
+                    setContent(dashboardScroller);
+                    render();
+                },
                 error -> {
+                    if (sequence != loadSequence) return;
                     onConnectivity.accept(false);
                     setContent(new com.bengkel.inventory.desktop.ui.component.ErrorStatePanel(
                             "Gagal memuat dashboard: " + error.getMessage(), this::loadData));
                 },
                 () -> {
+                    if (sequence != loadSequence) return;
                     shimmerDelay.cancel(loading);
                     stopShimmer();
                     if (refreshMotion != null) refreshMotion.cancel();
@@ -348,7 +323,7 @@ public final class DashboardPanel extends BasePagePanel {
         if (summary == null) return;
         productCard.showValue(BigDecimal.valueOf(summary.totalJenisBarang()), value -> Integer.toString(value.intValue()), "Barang aktif");
         int low = summary.jumlahStokRendah();
-        lowCard.showValue(BigDecimal.valueOf(low), value -> Integer.toString(value.intValue()), low == 0 ? "Semua aman" : "Perlu diperiksa");
+        lowCard.showValue(BigDecimal.valueOf(low), value -> Integer.toString(value.intValue()), "Perlu diperiksa");
         int empty = summary.jumlahStokHabis();
         emptyCard.showValue(BigDecimal.valueOf(empty), value -> Integer.toString(value.intValue()), empty == 0 ? "Semua aman" : "Segera isi ulang");
         if (purchaseCard != null) purchaseCard.showValue(summary.nilaiPembelian(), MoneyFormatter::format, "Pada periode ini");
@@ -364,11 +339,16 @@ public final class DashboardPanel extends BasePagePanel {
     }
 
     private void renderTables() {
-        tablesPanel.removeAll();
         List<LowStockItemDto> lowStock = summary.barangPerluDibeli() == null ? List.of() : summary.barangPerluDibeli();
         List<RecentTransactionDto> recent = summary.transaksiTerbaru() == null ? List.of() : summary.transaksiTerbaru();
         if (recordPurchase == null) recent = recent.stream()
                 .filter(transaction -> "PENJUALAN".equalsIgnoreCase(transaction.jenis())).toList();
+        if (lowStock.equals(renderedStock) && recent.equals(renderedTransactions)) return;
+        renderedStock = lowStock;
+        renderedTransactions = recent;
+        stockHeading = null;
+        recentHeading = null;
+        tablesPanel.removeAll();
         JPanel lowPanel = tablePanel("Barang yang Perlu Dibeli", "Data Barang", lowStock.isEmpty()
                 ? new EmptyStatePanel("Semua stok aman", "Tidak ada barang di bawah stok minimum.", null, null)
                 : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size())),
@@ -395,6 +375,7 @@ public final class DashboardPanel extends BasePagePanel {
         filler.weighty = 1;
         filler.gridwidth = 2;
         tablesPanel.add(Box.createVerticalGlue(), filler);
+        syncPreviewHeadings();
         tablesPanel.revalidate();
         tablesPanel.repaint();
     }
@@ -422,6 +403,8 @@ public final class DashboardPanel extends BasePagePanel {
         titleGroup.add(label);
         if (actionCount > 0) titleGroup.add(new Badge(actionCount + " Perlu Tindakan", UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK));
         heading.add(titleGroup, BorderLayout.CENTER);
+        if ("Data Barang".equals(target)) stockHeading = heading;
+        else recentHeading = heading;
         if (actionCount > 0) {
             Component badge = titleGroup.getComponent(1);
             JPanel compactBadge = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), 0));
@@ -434,31 +417,53 @@ public final class DashboardPanel extends BasePagePanel {
                     if (inline && badge.getParent() != titleGroup) {
                         heading.remove(compactBadge);
                         titleGroup.add(badge);
-                        heading.revalidate();
+                        syncPreviewHeadings();
                     } else if (!inline && badge.getParent() == titleGroup) {
                         titleGroup.remove(badge);
                         compactBadge.add(badge);
                         heading.add(compactBadge, BorderLayout.SOUTH);
-                        heading.revalidate();
+                        syncPreviewHeadings();
                     }
                 }
             });
         }
-        if (!"Laporan".equals(target) || recordPurchase != null) heading.add(link, BorderLayout.EAST);
+        if (!"Laporan".equals(target) || recordPurchase != null) {
+            var action = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            action.setOpaque(false);
+            action.add(link);
+            heading.add(action, BorderLayout.EAST);
+        }
         panel.add(heading, BorderLayout.NORTH);
         if (body instanceof EmptyStatePanel) {
             body.setPreferredSize(new Dimension(0, UIScale.scale(UiSpacing.DASHBOARD_EMPTY_PANEL_HEIGHT)));
         }
         panel.add(body, BorderLayout.CENTER);
         // Lebar awal kedua panel dibuat sama agar GridBag membagi ruang dengan rasio 60:40.
-        panel.setPreferredSize(new Dimension(0, top + bottom + heading.getPreferredSize().height
-                + UIScale.scale(UiSpacing.SM) + body.getPreferredSize().height));
-        panel.setMinimumSize(panel.getPreferredSize());
+        Runnable updateHeight = () -> {
+            int height = top + bottom + heading.getPreferredSize().height
+                    + UIScale.scale(UiSpacing.SM) + body.getPreferredSize().height;
+            var size = new Dimension(0, height);
+            panel.setPreferredSize(size);
+            panel.setMinimumSize(size);
+        };
+        heading.addPropertyChangeListener("preferredSize", event -> updateHeight.run());
+        updateHeight.run();
         return panel;
     }
 
+    private void syncPreviewHeadings() {
+        if (stockHeading == null || recentHeading == null) return;
+        int left = stockHeading.getLayout().preferredLayoutSize(stockHeading).height;
+        int right = recentHeading.getLayout().preferredLayoutSize(recentHeading).height;
+        var size = new Dimension(0, Math.max(left, right));
+        stockHeading.setPreferredSize(size);
+        recentHeading.setPreferredSize(size);
+        stockHeading.revalidate();
+        recentHeading.revalidate();
+    }
+
     private JScrollPane table(AbstractTableModel model, boolean recent) {
-        JTable table = new JTable(model) {
+        JTable table = new MotionTable(model) {
             @Override public boolean getScrollableTracksViewportWidth() {
                 return getParent() != null && getParent().getWidth() >= getColumnModel().getTotalColumnWidth();
             }
@@ -500,6 +505,7 @@ public final class DashboardPanel extends BasePagePanel {
             TableStyle.align(table, 4, SwingConstants.CENTER);
             table.getColumnModel().getColumn(4).setCellRenderer(new BadgeCellRenderer());
             if (recordPurchase != null) {
+                TableStyle.align(table, 5, SwingConstants.CENTER);
                 table.getColumnModel().getColumn(5).setCellRenderer(new TableStyle.ActionCell("Catat Pembelian"));
                 addPurchaseAction(table, (LowStockTableModel) model);
             }
@@ -596,7 +602,7 @@ public final class DashboardPanel extends BasePagePanel {
         }
         @Override public int getRowCount() { return items.size(); }
         @Override public int getColumnCount() { return showPurchase ? 6 : 5; }
-        @Override public String getColumnName(int c) { return switch (c) { case 0 -> "Kode"; case 1 -> "Nama Barang"; case 2 -> "Stok"; case 3 -> "Min."; case 4 -> "Status"; default -> ""; }; }
+        @Override public String getColumnName(int c) { return switch (c) { case 0 -> "Kode"; case 1 -> "Nama Barang"; case 2 -> "Stok"; case 3 -> "Min."; case 4 -> "Status"; default -> "Aksi"; }; }
         @Override public Object getValueAt(int r, int c) {
             LowStockItemDto item = items.get(r);
             return switch (c) {
