@@ -26,21 +26,25 @@ public class PillButton extends JButton {
         Color background = switch (kind) {
             case "primary" -> UiColors.PRIMARY;
             case "danger" -> UiColors.DANGER_ACTION;
+            case "soft" -> UiColors.PRIMARY_SOFT;
+            case "success" -> UiColors.SUCCESS;
             default -> UiColors.BG_SURFACE;
         };
         Color foreground = switch (kind) {
-            case "primary", "danger" -> UiColors.ON_PRIMARY;
-            case "outline", "link" -> UiColors.PRIMARY;
+            case "primary", "danger", "success" -> UiColors.ON_PRIMARY;
+            case "outline", "link", "soft" -> UiColors.PRIMARY;
             default -> UiColors.TEXT_PRIMARY;
         };
         Color border = switch (kind) {
-            case "primary", "danger" -> background;
+            case "primary", "danger", "success" -> background;
             case "outline" -> UiColors.PRIMARY;
-            case "link" -> UiColors.TRANSPARENT;
+            case "link", "soft" -> UiColors.TRANSPARENT;
             default -> UiColors.BORDER;
         };
         Color hover = switch (kind) {
             case "primary" -> UiColors.PRIMARY_HOVER;
+            case "soft" -> UiColors.TABLE_SELECT;
+            case "success" -> UiColors.SUCCESS;
             case "danger" -> UiColors.DANGER;
             case "outline", "link" -> UiColors.PRIMARY_SOFT;
             default -> UiColors.SURFACE_HOVER;
@@ -48,7 +52,7 @@ public class PillButton extends JButton {
         Color pressed = "primary".equals(kind) ? UiColors.PRIMARY_DARK
                 : "danger".equals(kind) ? UiColors.DANGER : UiColors.PRIMARY_SOFT;
         button.putClientProperty(FlatClientProperties.STYLE, Map.ofEntries(
-                entry("arc", UiMetrics.PILL_RADIUS), entry("minimumWidth", 0),
+                entry("arc", "pill".equals(kind) ? UiMetrics.PILL_RADIUS : UiMetrics.FORM_RADIUS), entry("minimumWidth", 0),
                 entry("minimumHeight", UiSpacing.BUTTON_HEIGHT), entry("background", background),
                 entry("foreground", foreground), entry("borderColor", border), entry("hoverBackground", hover),
                 entry("pressedBackground", pressed), entry("focusedBackground", hover),

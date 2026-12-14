@@ -97,7 +97,7 @@ public final class ImageUtil {
         @Override public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
             Graphics2D graphics = (Graphics2D) g.create(); quality(graphics);
             graphics.setColor(UiColors.PRIMARY); graphics.fill(new Ellipse2D.Double(x, y, size, size));
-            graphics.setColor(Color.WHITE); graphics.setFont(c.getFont().deriveFont(Font.BOLD, size * 0.42f));
+            graphics.setColor(UiColors.ON_PRIMARY); graphics.setFont(c.getFont().deriveFont(Font.BOLD, size * 0.42f));
             java.awt.FontMetrics metrics = graphics.getFontMetrics();
             graphics.drawString("IB", x + (size - metrics.stringWidth("IB")) / 2,
                     y + (size - metrics.getHeight()) / 2 + metrics.getAscent()); graphics.dispose();

@@ -11,11 +11,11 @@ public final class UiSpacing {
     public static final int TOPBAR_HEIGHT = 56;
     public static final int INPUT_HEIGHT = 40;
     public static final int BUTTON_HEIGHT = 40;
-    public static final int LOGIN_CARD_WIDTH = 400;
+    public static final int LOGIN_CARD_WIDTH = 330;
     public static final int LOGIN_CARD_HEIGHT = 440;
     public static final int LOGIN_HERO_OVERLAY_ALPHA = 179;
     public static final int SIDEBAR_ITEM_HEIGHT = 46;
-    public static final int SIDEBAR_ITEM_RADIUS = UiMetrics.PILL_RADIUS;
+    public static final int SIDEBAR_ITEM_RADIUS = UiMetrics.FORM_RADIUS;
     public static final int SIDEBAR_ICON_SIZE = 18;
     public static final int SIDEBAR_ICON_GAP = 12;
     public static final int SIDEBAR_GROUP_GAP = 20;
@@ -30,7 +30,7 @@ public final class UiSpacing {
     public static final int LOGIN_WINDOW_WIDTH = 1120;
     public static final int LOGIN_WINDOW_HEIGHT = 720;
     public static final int CARD_RADIUS = UiMetrics.PANEL_RADIUS;
-    public static final int BUTTON_RADIUS = UiMetrics.PILL_RADIUS;
+    public static final int BUTTON_RADIUS = UiMetrics.FORM_RADIUS;
     public static final int INPUT_RADIUS = UiMetrics.FORM_RADIUS;
     public static final int ICON_SIZE = 18;
     public static final int SIDEBAR_ACTIVE_INDICATOR_WIDTH = 3;
@@ -44,7 +44,7 @@ public final class UiSpacing {
     public static final int LOGIN_SHADOW_OFFSET = 2;
     public static final int LOGIN_ERROR_RADIUS = 8;
     public static final int LOGIN_ERROR_BANNER_HEIGHT = 42;
-    public static final int LOGIN_BUTTON_RADIUS = UiMetrics.PILL_RADIUS;
+    public static final int LOGIN_BUTTON_RADIUS = UiMetrics.FORM_RADIUS;
     public static final int EMPTY_ICON_GAP = 8;
     public static final int SIDEBAR_BOTTOM_PADDING = 12;
     public static final int SIDEBAR_ANIMATION_STEPS = 10;
@@ -53,11 +53,11 @@ public final class UiSpacing {
     public static final int MAIN_WINDOW_MIN_WIDTH = 1280;
     public static final int MAIN_WINDOW_MIN_HEIGHT = 720;
     public static final int DRAWER_WIDTH = 320;
-    public static final int SIDEBAR_RADIUS = UiMetrics.PANEL_RADIUS;
+    public static final int SIDEBAR_RADIUS = UiMetrics.DIALOG_RADIUS;
     public static final int SIDEBAR_ITEM_MARGIN = 12;
     public static final int SIDEBAR_SCROLLBAR_WIDTH = UiMetrics.SCROLLBAR_WIDTH;
-    public static final int PROFILE_DRAWER_AVATAR_SIZE = 64;
-    public static final int NAVIGATION_ITEM_HEIGHT = 46;
+    public static final int PROFILE_DRAWER_AVATAR_SIZE = 48;
+    public static final int NAVIGATION_ITEM_HEIGHT = 42;
     public static final int PROFILE_DRAWER_WIDTH = 400;
     public static final int DRAWER_SHADOW_WIDTH = 8;
     public static final int DRAWER_ANIMATION_MS = 200;
@@ -78,7 +78,7 @@ public final class UiSpacing {
     public static final int PURCHASE_DIALOG_HEIGHT = 560;
     public static final int PURCHASE_TABLE_HEIGHT = 145;
     public static final int PURCHASE_DETAILS_HEIGHT = 250;
-    public static final int STOCK_DIALOG_WIDTH = 520;
+    public static final int STOCK_DIALOG_WIDTH = 380;
     public static final int STOCK_DIALOG_HEIGHT = 440;
     public static final int STOCK_PRODUCT_FILTER_WIDTH = 240;
     public static final int STOCK_CATEGORY_FILTER_WIDTH = 150;

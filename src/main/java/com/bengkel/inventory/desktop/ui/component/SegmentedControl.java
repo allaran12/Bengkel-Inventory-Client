@@ -11,7 +11,6 @@ import java.awt.FlowLayout;
 import java.awt.Insets;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JToggleButton;
 
@@ -20,10 +19,9 @@ public class SegmentedControl extends RoundedPanel {
     private final Map<String, JToggleButton> buttons = new LinkedHashMap<>();
 
     public SegmentedControl() {
-        super(UiColors.BG_SURFACE, UiMetrics.PILL_RADIUS);
-        int padding = UIScale.scale(UiSpacing.XS);
-        setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        setBorder(BorderFactory.createEmptyBorder(padding, padding, padding, padding));
+        super(UiColors.TRANSPARENT, UiMetrics.PILL_RADIUS);
+        setLayout(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), 0));
+        setOutline(null);
         setShadow(false);
     }
 
@@ -34,7 +32,7 @@ public class SegmentedControl extends RoundedPanel {
         button.putClientProperty(FlatClientProperties.STYLE, Map.of(
                 "arc", UiMetrics.PILL_RADIUS, "minimumWidth", 0,
                 "background", UiColors.BG_SURFACE, "foreground", UiColors.TEXT_SECONDARY,
-                "borderColor", UiColors.TRANSPARENT, "hoverBackground", UiColors.SURFACE_HOVER,
+                "borderColor", UiColors.CARD_BORDER, "hoverBackground", UiColors.SURFACE_HOVER,
                 "selectedBackground", UiColors.PRIMARY, "selectedForeground", UiColors.ON_PRIMARY,
                 "focusedBackground", UiColors.SURFACE_HOVER));
         Dimension preferred = button.getPreferredSize();

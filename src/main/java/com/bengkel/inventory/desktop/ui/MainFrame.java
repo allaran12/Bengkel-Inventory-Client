@@ -26,7 +26,6 @@ import com.bengkel.inventory.desktop.ui.component.ConfirmDialog;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
 import com.bengkel.inventory.desktop.ui.component.Toast;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
-import com.bengkel.inventory.desktop.ui.component.GradientBackgroundPanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.SidebarNavButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
@@ -90,8 +89,8 @@ public class MainFrame extends JFrame {
     private final JLabel pageSubtitle = new JLabel();
     private final JLabel connectivity = new JLabel("Terhubung");
     private final ButtonGroup navigation = new ButtonGroup();
-    private final JPanel shell = new GradientBackgroundPanel(new BorderLayout());
-    private final RoundedPanel connection = new RoundedPanel(UiColors.SUCCESS_BG, UiMetrics.PILL_RADIUS);
+    private final JPanel shell = new JPanel(new BorderLayout());
+    private final RoundedPanel connection = new RoundedPanel(UiColors.BG_APP, UiMetrics.PILL_RADIUS);
     private final JLayeredPane overlay = new JLayeredPane();
     private final JPanel dimmer = new JPanel() {
         @Override protected void paintComponent(Graphics graphics) {
@@ -141,6 +140,7 @@ public class MainFrame extends JFrame {
     }
 
     private JComponent buildLayout() {
+        shell.setBackground(UiColors.BG_APP);
         shell.add(buildSidebar(), BorderLayout.WEST);
         JPanel main = new JPanel(new BorderLayout());
         main.setOpaque(false);
@@ -279,14 +279,14 @@ public class MainFrame extends JFrame {
         sidebar.setLayout(new BorderLayout(0, UiSpacing.SM));
         sidebar.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.XS),
                 UIScale.scale(UiMetrics.SHADOW_DEPTH + UiSpacing.XS), UIScale.scale(UiSpacing.XS)));
-        sidebar.setPreferredSize(new Dimension(UIScale.scale(UiSpacing.SIDEBAR_WIDTH - UiMetrics.FLOATING_MARGIN), 0));
+        sidebar.setPreferredSize(new Dimension(UIScale.scale(UiSpacing.SIDEBAR_WIDTH), 0));
 
         JPanel brand = new JPanel(new BorderLayout(UiSpacing.SM, 0));
         brand.setOpaque(false);
         brand.setBorder(BorderFactory.createEmptyBorder(0, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
         JLabel logo = new JLabel(ImageUtil.logo(UIScale.scale(UiSpacing.LOGO_SIDEBAR_SIZE)));
         logo.getAccessibleContext().setAccessibleName("Logo Sistem Inventaris Bengkel");
-        RoundedPanel logoSurface = new RoundedPanel(UiColors.SIDEBAR_ACTIVE, UiMetrics.FORM_RADIUS);
+        RoundedPanel logoSurface = new RoundedPanel(UiColors.BG_SURFACE, 10);
         logoSurface.setShadow(false);
         logoSurface.setOutline(null);
         logoSurface.setLayout(new BorderLayout());
@@ -295,7 +295,7 @@ public class MainFrame extends JFrame {
         brandText.setOpaque(false);
         JLabel appName = new JLabel("Inventaris Bengkel");
         appName.setFont(UiTypography.SIDEBAR_TITLE);
-        appName.setForeground(UiColors.SIDEBAR_TEXT);
+        appName.setForeground(UiColors.ON_PRIMARY);
         JLabel appCaption = new JLabel("Sistem Bengkel");
         appCaption.setFont(UiTypography.SMALL);
         appCaption.setForeground(UiColors.SIDEBAR_MUTED);
@@ -391,7 +391,7 @@ public class MainFrame extends JFrame {
         connectivity.setIcon(new StatusDot(UiColors.SUCCESS));
         connectivity.setIconTextGap(UiSpacing.XS);
         connectivity.setForeground(UiColors.SUCCESS);
-        connectivity.setFont(UiTypography.SMALL);
+        connectivity.setFont(UiTypography.BUTTON_SMALL);
 
         connection.setShadow(false);
         connection.setOutline(null);
@@ -409,7 +409,7 @@ public class MainFrame extends JFrame {
         profile.add(new JLabel(svgIcon("chevron-down.svg", UiColors.TEXT_SECONDARY)), BorderLayout.EAST);
         profile.setFont(UiTypography.SMALL.deriveFont(Font.BOLD));
         profile.setMargin(new Insets(UiSpacing.XS, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
-        PillButton.style(profile, "secondary");
+        PillButton.style(profile, "pill");
         profile.setToolTipText("Buka profil");
         profile.getAccessibleContext().setAccessibleName("Buka profil " + login.username());
         profile.addActionListener(event -> toggleProfileDrawer());
@@ -423,7 +423,6 @@ public class MainFrame extends JFrame {
 
     private void setConnectivity(boolean connected) {
         connectivity.setText(connected ? "Terhubung" : "Tidak terhubung");
-        connection.setSurface(connected ? UiColors.SUCCESS_BG : UiColors.DANGER_BG);
         Color color = connected ? UiColors.SUCCESS : UiColors.DANGER;
         connectivity.setForeground(color);
         connectivity.setIcon(new StatusDot(color));

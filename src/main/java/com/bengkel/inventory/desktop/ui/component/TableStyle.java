@@ -43,14 +43,14 @@ public final class TableStyle {
         table.setGridColor(UiColors.TABLE_RULE);
         table.setIntercellSpacing(new Dimension(0, UIScale.scale(1)));
         table.setBackground(UiColors.BG_SURFACE);
-        table.setSelectionBackground(UiColors.PRIMARY_SOFT);
+        table.setSelectionBackground(UiColors.TABLE_SELECT);
         table.setSelectionForeground(UiColors.TEXT_PRIMARY);
         table.setFont(UiTypography.BODY);
         table.setFillsViewportHeight(true);
         JTableHeader header = table.getTableHeader();
         header.setFont(UiTypography.TABLE_HEADER);
         header.setForeground(UiColors.TEXT_SECONDARY);
-        header.setBackground(UiColors.BG_SURFACE);
+        header.setBackground(UiColors.TABLE_HEADER);
         header.setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.TABLE_HEADER_HEIGHT)));
         header.setReorderingAllowed(false);
         var headerRenderer = header.getDefaultRenderer();
@@ -95,7 +95,7 @@ public final class TableStyle {
     }
 
     public static Color rowBackground(JTable table, int row, boolean selected) {
-        if (selected) return UiColors.PRIMARY_SOFT;
+        if (selected) return UiColors.TABLE_SELECT;
         return Integer.valueOf(row).equals(table.getClientProperty(HOVER_ROW))
                 ? UiColors.SURFACE_HOVER : UiColors.BG_SURFACE;
     }
@@ -165,7 +165,7 @@ public final class TableStyle {
         public ActionCell(String label) {
             super(new GridBagLayout());
             button = new PillButton(label);
-            PillButton.small(button, "outline");
+            PillButton.small(button, "soft");
             add(button);
         }
 

@@ -7,7 +7,6 @@ import com.bengkel.inventory.desktop.config.ClientConfig;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiMetrics;
-import com.bengkel.inventory.desktop.ui.component.GradientBackgroundPanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import java.util.Arrays;
@@ -78,7 +77,8 @@ public class LoginFrame extends JFrame {
         JPanel root = new JPanel(new GridLayout(1, 2));
         root.setBackground(UiColors.BG_SURFACE);
         root.add(new InventoryHero());
-        JPanel right = new GradientBackgroundPanel(new GridBagLayout());
+        JPanel right = new JPanel(new GridBagLayout());
+        right.setBackground(UiColors.BG_APP);
         JPanel card = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.PANEL_RADIUS);
         card.setLayout(new BorderLayout(0, UiSpacing.SM));
         int padding = UIScale.scale(UiSpacing.LOGIN_CARD_PADDING);
@@ -220,8 +220,8 @@ public class LoginFrame extends JFrame {
             caption.setBorder(BorderFactory.createEmptyBorder(UiSpacing.XL, UiSpacing.XL, UiSpacing.XL, UiSpacing.XL));
             JLabel logo = new JLabel(ImageUtil.logo(UIScale.scale(UiSpacing.LOGO_SIDEBAR_SIZE)));
             JPanel text = new JPanel(new GridLayout(0, 1, 0, UiSpacing.XS)); text.setOpaque(false);
-            JLabel name = new JLabel("Inventaris Bengkel"); name.setFont(UiTypography.PAGE_TITLE); name.setForeground(UiColors.ON_PRIMARY);
-            JLabel tagline = new JLabel("Stok rapi, operasional lebih lancar."); tagline.setFont(UiTypography.BODY); tagline.setForeground(UiColors.ON_PRIMARY);
+            JLabel name = new JLabel("Inventaris Bengkel"); name.setFont(UiTypography.HERO_TITLE); name.setForeground(UiColors.ON_PRIMARY);
+            JLabel tagline = new JLabel("Stok rapi, operasional lebih lancar."); tagline.setFont(UiTypography.SMALL); tagline.setForeground(UiColors.ON_PRIMARY);
             text.add(name); text.add(tagline);
             caption.add(logo, BorderLayout.WEST); caption.add(text, BorderLayout.CENTER);
             add(caption, BorderLayout.SOUTH);

@@ -10,6 +10,7 @@ import com.bengkel.inventory.desktop.dto.LowStockItemDto;
 import com.bengkel.inventory.desktop.dto.RecentTransactionDto;
 import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
+import com.bengkel.inventory.desktop.ui.component.Badge;
 import com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
@@ -281,10 +282,10 @@ public final class DashboardPanel extends BasePagePanel {
         JPanel lowPanel = tablePanel("Barang yang Perlu Dibeli", "Data Barang", lowStock.isEmpty()
                 ? new EmptyStatePanel("Semua stok aman", "Tidak ada barang di bawah stok minimum.", null, null)
                 : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size())),
-                        recordPurchase != null), false));
+                        recordPurchase != null), false), lowStock.size());
         JPanel recentPanel = tablePanel("Transaksi Terbaru", "Laporan", recent.isEmpty()
                 ? new EmptyStatePanel("Belum ada transaksi", "Transaksi terbaru akan tampil di sini.", null, null)
-                : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true));
+                : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true), 0);
         int gap = UIScale.scale(UiSpacing.SM);
         GridBagConstraints left = new GridBagConstraints();
         left.gridx = 0;
@@ -308,7 +309,7 @@ public final class DashboardPanel extends BasePagePanel {
         tablesPanel.repaint();
     }
 
-    private JPanel tablePanel(String title, String target, Component body) {
+    private JPanel tablePanel(String title, String target, Component body, int actionCount) {
         RoundedPanel panel = new RoundedPanel();
         panel.setOutline(null);
         panel.setLayout(new BorderLayout(0, UIScale.scale(UiSpacing.SM)));
@@ -324,9 +325,14 @@ public final class DashboardPanel extends BasePagePanel {
         label.setFont(UiTypography.SECTION_TITLE);
         label.setForeground(UiColors.TEXT_PRIMARY);
         JButton link = new PillButton("Lihat semua");
+        PillButton.small(link, "link");
         link.setPreferredSize(new Dimension(link.getPreferredSize().width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
         link.addActionListener(event -> navigate.accept(target));
-        heading.add(label, BorderLayout.WEST);
+        JPanel titleGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.XS), 0));
+        titleGroup.setOpaque(false);
+        titleGroup.add(label);
+        if (actionCount > 0) titleGroup.add(new Badge(actionCount + " Perlu Tindakan", UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK));
+        heading.add(titleGroup, BorderLayout.WEST);
         if (!"Laporan".equals(target) || recordPurchase != null) heading.add(link, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
         if (body instanceof EmptyStatePanel) {
