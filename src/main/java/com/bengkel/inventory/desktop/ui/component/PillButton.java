@@ -26,29 +26,32 @@ public class PillButton extends JButton {
         Color background = switch (kind) {
             case "primary" -> UiColors.PRIMARY;
             case "danger" -> UiColors.DANGER_ACTION;
+            case "soft" -> UiColors.PRIMARY_SOFT;
             default -> UiColors.BG_SURFACE;
         };
         Color foreground = switch (kind) {
             case "primary", "danger" -> UiColors.ON_PRIMARY;
-            case "outline", "link" -> UiColors.PRIMARY;
+            case "outline", "link", "soft" -> UiColors.PRIMARY;
+            case "danger-link" -> UiColors.DANGER;
             default -> UiColors.TEXT_PRIMARY;
         };
         Color border = switch (kind) {
             case "primary", "danger" -> background;
             case "outline" -> UiColors.PRIMARY;
-            case "link" -> UiColors.TRANSPARENT;
+            case "link", "soft", "danger-link" -> UiColors.TRANSPARENT;
             default -> UiColors.BORDER;
         };
         Color hover = switch (kind) {
             case "primary" -> UiColors.PRIMARY_HOVER;
             case "danger" -> UiColors.DANGER;
-            case "outline", "link" -> UiColors.PRIMARY_SOFT;
+            case "outline", "link", "soft" -> UiColors.PRIMARY_SOFT;
+            case "danger-link" -> UiColors.DANGER_BG;
             default -> UiColors.SURFACE_HOVER;
         };
         Color pressed = "primary".equals(kind) ? UiColors.PRIMARY_DARK
                 : "danger".equals(kind) ? UiColors.DANGER : UiColors.PRIMARY_SOFT;
         button.putClientProperty(FlatClientProperties.STYLE, Map.ofEntries(
-                entry("arc", UiMetrics.PILL_RADIUS), entry("minimumWidth", 0),
+                entry("arc", UiMetrics.FORM_RADIUS * 2), entry("minimumWidth", 0),
                 entry("minimumHeight", UiSpacing.BUTTON_HEIGHT), entry("background", background),
                 entry("foreground", foreground), entry("borderColor", border), entry("hoverBackground", hover),
                 entry("pressedBackground", pressed), entry("focusedBackground", hover),

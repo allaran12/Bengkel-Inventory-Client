@@ -10,8 +10,8 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
 final class SoftShadow {
-    private static final int[] OFFSETS = {2, 6, 14};
-    private static final int[] ALPHAS = {15, 13, 10};
+    private static final int[] OFFSETS = {1, 3, 7};
+    private static final int[] ALPHAS = {9, 8, 6};
     private static final int BLUR_STEPS = 8;
     private BufferedImage cache;
     private int cachedRadius;

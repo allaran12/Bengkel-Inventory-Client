@@ -10,6 +10,7 @@ import com.bengkel.inventory.desktop.dto.LowStockItemDto;
 import com.bengkel.inventory.desktop.dto.RecentTransactionDto;
 import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
+import com.bengkel.inventory.desktop.ui.component.Badge;
 import com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
@@ -25,6 +26,7 @@ import com.formdev.flatlaf.util.UIScale;
 import com.github.lgooddatepicker.components.DatePicker;
 import com.github.lgooddatepicker.components.DatePickerSettings;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -134,19 +136,21 @@ public final class DashboardPanel extends BasePagePanel {
         rangeLabel.setForeground(UiColors.TEXT_SECONDARY);
         controls.add(Box.createHorizontalStrut(UIScale.scale(UiSpacing.MD)));
         controls.add(rangeLabel);
-        controls.add(Box.createHorizontalStrut(UIScale.scale(UiSpacing.MD)));
         refreshButton.setDisabledIcon(refreshIcon);
         refreshButton.getAccessibleContext().setAccessibleName("Muat ulang dashboard");
         refreshButton.addActionListener(event -> loadData());
-        controls.add(refreshButton);
-        setFilter(controls);
+        JPanel filters = new JPanel(new BorderLayout(UIScale.scale(UiSpacing.SM), 0));
+        filters.setOpaque(false);
+        filters.add(controls, BorderLayout.WEST);
+        filters.add(refreshButton, BorderLayout.EAST);
+        setFilter(filters);
 
-        productCard = addCard("Jenis Barang", "products.svg", "Data Barang");
-        lowCard = addCard("Stok Rendah", "adjustment.svg", "Data Barang");
-        emptyCard = addCard("Stok Habis", "stock.svg", "Data Barang");
-        purchaseCard = addCard("Total Pembelian", "purchase.svg", "Pembelian");
-        saleCard = addCard("Total Penjualan", "sale.svg", "Penjualan");
-        profitCard = addCard("Estimasi Keuntungan", "report.svg", "Laporan");
+        productCard = addCard("Jenis Barang", "products.svg", "Data Barang", UiColors.PRIMARY_SOFT, UiColors.PRIMARY);
+        lowCard = addCard("Stok Rendah", "adjustment.svg", "Data Barang", UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK);
+        emptyCard = addCard("Stok Habis", "stock.svg", "Data Barang", UiColors.DANGER_BG, UiColors.DANGER);
+        purchaseCard = addCard("Total Pembelian", "purchase.svg", "Pembelian", UiColors.PRIMARY_SOFT, UiColors.PRIMARY);
+        saleCard = addCard("Total Penjualan", "sale.svg", "Penjualan", UiColors.PRIMARY_SOFT, UiColors.PRIMARY);
+        profitCard = addCard("Estimasi Keuntungan", "report.svg", "Laporan", UiColors.SUCCESS_BG, UiColors.SUCCESS);
         profitCard.setToolTipText("Penjualan dikurangi harga modal saat transaksi");
 
         content.setOpaque(false);
@@ -260,16 +264,18 @@ public final class DashboardPanel extends BasePagePanel {
         productCard.showValue(String.valueOf(summary.totalJenisBarang()), "Barang aktif");
         int low = summary.jumlahStokRendah();
         lowCard.showValue(String.valueOf(low), low == 0 ? "Semua aman" : "Perlu diperiksa");
+        lowCard.setValueColor(low == 0 ? UiColors.TEXT_DISABLED : UiColors.LOW_STOCK);
         int empty = summary.jumlahStokHabis();
         emptyCard.showValue(String.valueOf(empty), empty == 0 ? "Semua aman" : "Segera isi ulang");
+        emptyCard.setValueColor(empty == 0 ? UiColors.TEXT_DISABLED : UiColors.DANGER);
         purchaseCard.showValue(MoneyFormatter.format(summary.nilaiPembelian()), "Pada periode ini");
         saleCard.showValue(MoneyFormatter.format(summary.nilaiPenjualan()), "Pada periode ini");
         profitCard.showValue(MoneyFormatter.format(summary.keuntungan()), "Berdasarkan transaksi");
         renderTables();
     }
 
-    private StatCard addCard(String title, String icon, String target) {
-        StatCard card = new StatCard(title, ICONS + icon, () -> navigate.accept(target));
+    private StatCard addCard(String title, String icon, String target, Color background, Color foreground) {
+        StatCard card = new StatCard(title, ICONS + icon, background, foreground, () -> navigate.accept(target));
         cardsPanel.add(card);
         return card;
     }
@@ -281,10 +287,10 @@ public final class DashboardPanel extends BasePagePanel {
         JPanel lowPanel = tablePanel("Barang yang Perlu Dibeli", "Data Barang", lowStock.isEmpty()
                 ? new EmptyStatePanel("Semua stok aman", "Tidak ada barang di bawah stok minimum.", null, null)
                 : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size())),
-                        recordPurchase != null), false));
+                        recordPurchase != null), false), summary.jumlahStokRendah());
         JPanel recentPanel = tablePanel("Transaksi Terbaru", "Laporan", recent.isEmpty()
                 ? new EmptyStatePanel("Belum ada transaksi", "Transaksi terbaru akan tampil di sini.", null, null)
-                : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true));
+                : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true), 0);
         int gap = UIScale.scale(UiSpacing.SM);
         GridBagConstraints left = new GridBagConstraints();
         left.gridx = 0;
@@ -308,7 +314,7 @@ public final class DashboardPanel extends BasePagePanel {
         tablesPanel.repaint();
     }
 
-    private JPanel tablePanel(String title, String target, Component body) {
+    private JPanel tablePanel(String title, String target, Component body, int attentionCount) {
         RoundedPanel panel = new RoundedPanel();
         panel.setOutline(null);
         panel.setLayout(new BorderLayout(0, UIScale.scale(UiSpacing.SM)));
@@ -320,13 +326,20 @@ public final class DashboardPanel extends BasePagePanel {
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
         heading.setBorder(BorderFactory.createEmptyBorder(0, side, 0, side));
+        heading.setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
         JLabel label = new JLabel(title);
         label.setFont(UiTypography.SECTION_TITLE);
         label.setForeground(UiColors.TEXT_PRIMARY);
         JButton link = new PillButton("Lihat semua");
         link.setPreferredSize(new Dimension(link.getPreferredSize().width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
         link.addActionListener(event -> navigate.accept(target));
-        heading.add(label, BorderLayout.WEST);
+        JPanel section = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.SM), 0));
+        section.setOpaque(false);
+        section.add(label);
+        if (attentionCount > 0) {
+            section.add(new Badge(attentionCount + " Perlu Tindakan", UiColors.LOW_STOCK_BG, UiColors.LOW_STOCK));
+        }
+        heading.add(section, BorderLayout.WEST);
         if (!"Laporan".equals(target) || recordPurchase != null) heading.add(link, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
         if (body instanceof EmptyStatePanel) {
@@ -364,7 +377,7 @@ public final class DashboardPanel extends BasePagePanel {
             TableStyle.align(table, 4, SwingConstants.CENTER);
             table.getColumnModel().getColumn(4).setCellRenderer(new BadgeCellRenderer());
             if (recordPurchase != null) {
-                table.getColumnModel().getColumn(5).setCellRenderer(new TableStyle.ActionCell("Catat Pembelian"));
+                table.getColumnModel().getColumn(5).setCellRenderer(new TableStyle.ActionCell("Catat Pembelian", "soft"));
                 addPurchaseAction(table, (LowStockTableModel) model);
             }
         }
@@ -380,13 +393,20 @@ public final class DashboardPanel extends BasePagePanel {
                     table.setFont(compact ? UiTypography.SMALL : UiTypography.BODY);
                     TableStyle.setPadding(table, compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING);
                 }
-                resizeColumns(table, recent && compact ? recentMinimums(table) : minimum, preferred, width);
+                if (recent) {
+                    int[] measured = recentMinimums(table, compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING);
+                    int[] preferredRecent = preferred.clone();
+                    preferredRecent[3] = Math.max(preferredRecent[3], measured[3]);
+                    resizeColumns(table, measured, preferredRecent, width);
+                } else {
+                    resizeColumns(table, minimum, preferred, width);
+                }
             }
         });
         return preview;
     }
 
-    private static int[] recentMinimums(JTable table) {
+    private static int[] recentMinimums(JTable table, int padding) {
         int[] widths = RECENT_MIN_WIDTHS.clone();
         var metrics = table.getFontMetrics(table.getFont());
         for (int column = 1; column < widths.length; column++) {
@@ -394,8 +414,9 @@ public final class DashboardPanel extends BasePagePanel {
             for (int row = 0; row < table.getRowCount(); row++) {
                 measured = Math.max(measured, metrics.stringWidth(String.valueOf(table.getValueAt(row, column))));
             }
-            widths[column] = Math.max(widths[column], Math.min(RECENT_WIDTHS[column],
-                    UIScale.unscale(measured) + 2 * COMPACT_CELL_PADDING));
+            int measuredWidth = UIScale.unscale(measured) + 2 * padding + 1;
+            widths[column] = Math.max(widths[column],
+                    column == 3 ? measuredWidth : Math.min(RECENT_WIDTHS[column], measuredWidth));
         }
         return widths;
     }
@@ -413,7 +434,7 @@ public final class DashboardPanel extends BasePagePanel {
         for (int i = 0; i < minimum.length; i++) {
             int min = UIScale.scale(minimum[i]);
             int growth = UIScale.scale(preferred[i]) - min;
-            int width = min + Math.min(surplus, flexibleWidth) * growth / flexibleWidth;
+            int width = min + (flexibleWidth == 0 ? 0 : Math.min(surplus, flexibleWidth) * growth / flexibleWidth);
             TableColumn column = table.getColumnModel().getColumn(i);
             column.setPreferredWidth(width);
             column.setWidth(width);

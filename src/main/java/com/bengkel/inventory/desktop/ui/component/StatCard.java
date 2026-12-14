@@ -6,6 +6,7 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.formdev.flatlaf.util.UIScale;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -35,7 +36,7 @@ public final class StatCard extends RoundedPanel {
     private float target;
     private long startedAt;
 
-    public StatCard(String title, String icon, Runnable open) {
+    public StatCard(String title, String icon, Color iconBackground, Color iconForeground, Runnable open) {
         super(UiColors.BG_SURFACE, UiMetrics.STAT_RADIUS);
         setOutline(null);
         setLayout(new BorderLayout());
@@ -55,7 +56,7 @@ public final class StatCard extends RoundedPanel {
         heading.setAlignmentX(LEFT_ALIGNMENT);
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(UiMetrics.ICON_BADGE_SIZE)));
         heading.add(new IconBadge(icon, UiMetrics.STAT_ICON_SIZE, UiMetrics.ICON_BADGE_SIZE,
-                UiMetrics.ICON_BADGE_SIZE, UiColors.PRIMARY_SOFT, UiColors.PRIMARY), BorderLayout.WEST);
+                UiMetrics.ICON_BADGE_SIZE, iconBackground, iconForeground), BorderLayout.WEST);
         JLabel label = new JLabel(title);
         label.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         label.setForeground(UiColors.TEXT_PRIMARY);
@@ -104,6 +105,10 @@ public final class StatCard extends RoundedPanel {
 
     public void setLoading(boolean loading) {
         if (loading) amount.setText("…");
+    }
+
+    public void setValueColor(Color color) {
+        amount.setForeground(color);
     }
 
     private void animate(boolean entered) {

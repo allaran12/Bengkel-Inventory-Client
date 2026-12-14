@@ -286,7 +286,7 @@ public class MainFrame extends JFrame {
         brand.setBorder(BorderFactory.createEmptyBorder(0, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
         JLabel logo = new JLabel(ImageUtil.logo(UIScale.scale(UiSpacing.LOGO_SIDEBAR_SIZE)));
         logo.getAccessibleContext().setAccessibleName("Logo Sistem Inventaris Bengkel");
-        RoundedPanel logoSurface = new RoundedPanel(UiColors.SIDEBAR_ACTIVE, UiMetrics.FORM_RADIUS);
+        RoundedPanel logoSurface = new RoundedPanel(UiColors.PRIMARY_SOFT, UiMetrics.FORM_RADIUS);
         logoSurface.setShadow(false);
         logoSurface.setOutline(null);
         logoSurface.setLayout(new BorderLayout());
@@ -410,6 +410,7 @@ public class MainFrame extends JFrame {
         profile.setFont(UiTypography.SMALL.deriveFont(Font.BOLD));
         profile.setMargin(new Insets(UiSpacing.XS, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
         PillButton.style(profile, "secondary");
+        profile.putClientProperty("JButton.buttonType", "roundRect");
         profile.setToolTipText("Buka profil");
         profile.getAccessibleContext().setAccessibleName("Buka profil " + login.username());
         profile.addActionListener(event -> toggleProfileDrawer());
@@ -423,7 +424,7 @@ public class MainFrame extends JFrame {
 
     private void setConnectivity(boolean connected) {
         connectivity.setText(connected ? "Terhubung" : "Tidak terhubung");
-        connection.setSurface(connected ? UiColors.SUCCESS_BG : UiColors.DANGER_BG);
+        connection.setSurface(UiColors.TRANSPARENT);
         Color color = connected ? UiColors.SUCCESS : UiColors.DANGER;
         connectivity.setForeground(color);
         connectivity.setIcon(new StatusDot(color));

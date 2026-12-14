@@ -127,8 +127,18 @@ public class ReportPanel extends BasePagePanel {
             PillButton.style(show, "primary");
             PillButton.small(previous, "secondary");
             PillButton.small(next, "secondary");
-            show.addActionListener(e -> { page=0; load(); }); filters.add(show);
-            JButton export = new JButton("Ekspor CSV"); export.addActionListener(e -> export()); filters.add(export);
+            show.addActionListener(e -> { page=0; load(); });
+            JButton export = new JButton("Ekspor CSV");
+            PillButton.style(export, "primary");
+            export.addActionListener(e -> export());
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, UiSpacing.XS));
+            actions.setOpaque(false);
+            actions.add(show);
+            actions.add(export);
+            JPanel toolbar = new JPanel(new BorderLayout());
+            toolbar.setOpaque(false);
+            toolbar.add(filters, BorderLayout.CENTER);
+            toolbar.add(actions, BorderLayout.EAST);
             JTable table = new JTable(model); TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
             DefaultTableCellRenderer moneyRenderer = new TableStyle.CellRenderer() {
                 @Override protected void setValue(Object value) {
@@ -157,7 +167,7 @@ public class ReportPanel extends BasePagePanel {
             previous.addActionListener(e -> { if(page>0){page--;load();} });
             next.addActionListener(e -> { if(page+1<pagesTotal){page++;load();} });
             footer.add(pageInfo); footer.add(previous); footer.add(next);
-            add(filters,BorderLayout.NORTH); add(TableStyle.surface(new JScrollPane(table)),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
+            add(toolbar,BorderLayout.NORTH); add(TableStyle.surface(new JScrollPane(table)),BorderLayout.CENTER); add(footer,BorderLayout.SOUTH);
         }
         void load() {
             if (!validDates()) return;

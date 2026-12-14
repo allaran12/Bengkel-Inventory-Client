@@ -213,9 +213,12 @@ public class StockAdjustmentPanel extends BasePagePanel {
             GridBagConstraints c = new GridBagConstraints(); c.gridx = 0; c.gridy = 0; c.weightx = 1;
             c.fill = GridBagConstraints.HORIZONTAL; c.anchor = GridBagConstraints.LINE_START;
             addField(form, c, "Barang *", product);
-            addField(form, c, "Stok di aplikasi", systemStock);
-            addField(form, c, "Stok hasil hitung *", physicalStock);
-            addField(form, c, "Selisih", difference);
+            JPanel balances = new JPanel(new java.awt.GridLayout(1, 3, UiSpacing.MD, 0));
+            balances.setOpaque(false);
+            balances.add(balanceField("Stok di aplikasi", systemStock));
+            balances.add(balanceField("Stok fisik *", physicalStock));
+            balances.add(balanceField("Selisih", difference));
+            addField(form, c, "", balances);
             addField(form, c, "Alasan *", reason);
             error.setForeground(UiColors.DANGER);
             addField(form, c, "", error);
@@ -226,19 +229,36 @@ public class StockAdjustmentPanel extends BasePagePanel {
             actions.setOpaque(false); actions.add(cancel); actions.add(save);
             JPanel content = new JPanel(new BorderLayout()); content.setBackground(UiColors.BG_SURFACE);
             content.add(form, BorderLayout.CENTER); content.add(actions, BorderLayout.SOUTH);
-            setContentPane(content); setPreferredSize(new Dimension(UiSpacing.STOCK_DIALOG_WIDTH, UiSpacing.STOCK_DIALOG_HEIGHT));
+            setContentPane(content);
+            form.setPreferredSize(new Dimension(com.formdev.flatlaf.util.UIScale.scale(UiSpacing.STOCK_DIALOG_WIDTH),
+                    form.getPreferredSize().height));
             getRootPane().setDefaultButton(save);
             getRootPane().registerKeyboardAction(event -> dispose(), javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
             pack(); setLocationRelativeTo(StockAdjustmentPanel.this);
         }
 
+        private JPanel balanceField(String caption, JComponent value) {
+            JPanel field = new JPanel(new BorderLayout(0, UiSpacing.XS));
+            field.setOpaque(false);
+            JLabel label = new JLabel(caption);
+            label.setFont(UiTypography.SMALL);
+            label.setForeground(UiColors.TEXT_SECONDARY);
+            label.setLabelFor(value);
+            field.add(label, BorderLayout.NORTH);
+            field.add(value, BorderLayout.CENTER);
+            return field;
+        }
+
         private void addField(JPanel form, GridBagConstraints c, String label, Component field) {
             if (!label.isBlank()) {
                 JLabel title = new JLabel(label); title.setFont(UiTypography.BODY);
+                title.setLabelFor(field);
                 c.gridy++; c.insets = new Insets(UiSpacing.XS, 0, UiSpacing.XS, 0); form.add(title, c);
             }
             c.gridy++; c.insets = new Insets(0, 0, UiSpacing.SM, 0);
-            if (field instanceof JComponent component) component.setPreferredSize(new Dimension(0, UiSpacing.INPUT_HEIGHT));
+            if (!(field instanceof JPanel) && !(field instanceof JLabel)) {
+                field.setPreferredSize(new Dimension(0, com.formdev.flatlaf.util.UIScale.scale(UiSpacing.INPUT_HEIGHT)));
+            }
             form.add(field, c);
         }
 
@@ -246,7 +266,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
             ProductDto value = product.getSelectedProduct();
             if (value == null && product.getSelectedItem() instanceof ProductDto dto) value = dto;
             selected = value;
-            systemStock.setText(selected == null ? "Pilih barang terlebih dahulu" : selected.stok() + " " + selected.satuan());
+            systemStock.setText(selected == null ? "—" : selected.stok() + " " + selected.satuan());
             physicalStock.setValue(selected == null ? 0 : selected.stok());
             physicalStock.setEnabled(selected != null && !saving);
             updateDifference();
@@ -254,7 +274,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
 
         private void updateDifference() {
             int delta = (Integer) physicalStock.getValue() - (selected == null ? 0 : selected.stok());
-            difference.setText(delta > 0 ? "+" + delta : Integer.toString(delta));
+            difference.setText(selected == null ? "—" : (delta > 0 ? "+" : "") + delta + " " + selected.satuan());
             difference.setForeground(delta > 0 ? UiColors.SUCCESS : delta < 0 ? UiColors.DANGER : UiColors.TEXT_SECONDARY);
             if (delta == 0 && selected != null) {
                 error.setForeground(UiColors.TEXT_SECONDARY);

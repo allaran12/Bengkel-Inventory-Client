@@ -6,8 +6,6 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.formdev.flatlaf.util.UIScale;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -15,7 +13,6 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.FocusEvent;
 import javax.swing.BorderFactory;
-import javax.swing.Icon;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
@@ -40,8 +37,10 @@ public final class SidebarNavButton extends JToggleButton {
         int padding = UIScale.scale(UiSpacing.SM);
         setBorder(BorderFactory.createEmptyBorder(0, padding, 0, padding));
         setIconTextGap(padding);
-        setIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON, UiColors.SIDEBAR_TEXT));
-        setSelectedIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON_ACTIVE, UiColors.PRIMARY));
+        setIcon(new FlatSVGIcon(resource, UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.SIDEBAR_TEXT)));
+        setSelectedIcon(new FlatSVGIcon(resource, UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.ON_PRIMARY)));
         int height = UIScale.scale(UiSpacing.NAVIGATION_ITEM_HEIGHT);
         setPreferredSize(new Dimension(super.getPreferredSize().width, height));
         setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
@@ -50,7 +49,7 @@ public final class SidebarNavButton extends JToggleButton {
     }
 
     private void updateModel() {
-        setForeground(isSelected() ? UiColors.PRIMARY : UiColors.SIDEBAR_TEXT);
+        setForeground(isSelected() ? UiColors.ON_PRIMARY : UiColors.SIDEBAR_TEXT);
         setFont(isSelected() ? UiTypography.BUTTON_SMALL : UiTypography.SMALL);
         float requested = getModel().isRollover() ? 1 : 0;
         if (requested == target) return;
@@ -77,17 +76,24 @@ public final class SidebarNavButton extends JToggleButton {
         Graphics2D copy = (Graphics2D) graphics.create();
         copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int inset = UIScale.scale(UiMetrics.FOCUS_WIDTH);
-        int arc = getHeight() - 2 * inset;
+        int arc = UIScale.scale(UiMetrics.FORM_RADIUS * 2);
+        int height = getHeight() - 2 * inset;
         if (isSelected() || hover > 0) {
             copy.setColor(isSelected() ? UiColors.SIDEBAR_ACTIVE
                     : UiColors.mix(UiColors.SIDEBAR_BG, UiColors.SIDEBAR_HOVER, hover));
-            copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, arc, arc, arc);
+            copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, height, arc, arc);
+        }
+        if (isSelected()) {
+            int marker = UIScale.scale(UiSpacing.SIDEBAR_ACTIVE_INDICATOR_WIDTH);
+            copy.setColor(UiColors.ON_PRIMARY);
+            copy.fillRoundRect(inset, UIScale.scale(UiSpacing.SM), marker,
+                    getHeight() - 2 * UIScale.scale(UiSpacing.SM), marker, marker);
         }
         if (hasFocus() && keyboardFocus) {
             copy.setColor(UiColors.SIDEBAR_TEXT);
             copy.setStroke(new java.awt.BasicStroke(inset));
             copy.drawRoundRect(inset / 2, inset / 2, getWidth() - inset - 1,
-                    getHeight() - inset - 1, getHeight(), getHeight());
+                    getHeight() - inset - 1, arc, arc);
         }
         copy.dispose();
         super.paintComponent(graphics);
@@ -98,27 +104,4 @@ public final class SidebarNavButton extends JToggleButton {
         super.removeNotify();
     }
 
-    private static final class NavIcon implements Icon {
-        private final int size = UIScale.scale(UiMetrics.ICON_BADGE_SIZE);
-        private final FlatSVGIcon svg;
-        private final Color background;
-
-        private NavIcon(String resource, Color background, Color foreground) {
-            this.background = background;
-            svg = new FlatSVGIcon(resource, UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
-                    .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> foreground));
-        }
-
-        @Override public int getIconWidth() { return size; }
-        @Override public int getIconHeight() { return size; }
-        @Override public void paintIcon(Component owner, Graphics graphics, int x, int y) {
-            Graphics2D copy = (Graphics2D) graphics.create();
-            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            copy.setColor(background);
-            copy.fillOval(x, y, size, size);
-            svg.paintIcon(owner, copy, x + (size - svg.getIconWidth()) / 2,
-                    y + (size - svg.getIconHeight()) / 2);
-            copy.dispose();
-        }
-    }
 }

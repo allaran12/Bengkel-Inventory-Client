@@ -87,7 +87,7 @@ public final class ProfileDrawer extends JPanel {
         close.setText("");
         close.setIcon(new FlatSVGIcon(ICONS + "close.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
                 .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.PRIMARY)));
-        PillButton.style(close, "secondary");
+        PillButton.style(close, "link");
         close.setToolTipText("Tutup profil (Esc)");
         close.getAccessibleContext().setAccessibleName("Tutup profil");
         close.addActionListener(event -> onClose.run());
@@ -154,6 +154,7 @@ public final class ProfileDrawer extends JPanel {
         addLeft(card, note("Simpan salinan seluruh data. Disarankan setiap hari kerja."));
         card.add(Box.createVerticalStrut(UiSpacing.SM));
         create.addActionListener(event -> createBackup());
+        create.setMaximumSize(new Dimension(Integer.MAX_VALUE, create.getPreferredSize().height));
         addLeft(card, create);
         card.add(Box.createVerticalStrut(UiSpacing.MD));
         addLeft(card, heading("Cadangan terakhir dari komputer ini"));
@@ -185,6 +186,7 @@ public final class ProfileDrawer extends JPanel {
         card.add(Box.createVerticalStrut(UiSpacing.SM));
         JButton restore = action("Pulihkan Data", UiColors.DANGER);
         restore.addActionListener(event -> restore());
+        restore.setMaximumSize(new Dimension(Integer.MAX_VALUE, restore.getPreferredSize().height));
         addLeft(card, restore);
         return card;
     }
@@ -357,7 +359,7 @@ public final class ProfileDrawer extends JPanel {
         int arc = UIScale.scale(UiMetrics.DIALOG_RADIUS);
         g.setColor(UiColors.SHADOW);
         g.fillRoundRect(shadow / 2, 0, getWidth() + arc, getHeight(), arc, arc);
-        g.setColor(UiColors.BG_SURFACE);
+        g.setColor(UiColors.BG_APP);
         g.fillRoundRect(shadow, 0, getWidth() + arc, getHeight(), arc, arc);
         g.dispose();
     }

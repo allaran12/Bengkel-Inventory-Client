@@ -50,7 +50,7 @@ public final class TableStyle {
         JTableHeader header = table.getTableHeader();
         header.setFont(UiTypography.TABLE_HEADER);
         header.setForeground(UiColors.TEXT_SECONDARY);
-        header.setBackground(UiColors.BG_SURFACE);
+        header.setBackground(UiColors.TABLE_HEADER_BG);
         header.setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.TABLE_HEADER_HEIGHT)));
         header.setReorderingAllowed(false);
         var headerRenderer = header.getDefaultRenderer();
@@ -58,6 +58,7 @@ public final class TableStyle {
             Component result = headerRenderer.getTableCellRendererComponent(source, value, selected, focused, row, column);
             if (result instanceof JLabel label) {
                 label.setHorizontalAlignment(alignment(source, column));
+                label.setBackground(UiColors.TABLE_HEADER_BG);
                 label.setBorder(headerBorder(source));
                 label.setToolTipText(tooltip(source, label, column));
             }
@@ -163,9 +164,13 @@ public final class TableStyle {
         private final PillButton button;
 
         public ActionCell(String label) {
+            this(label, "outline");
+        }
+
+        public ActionCell(String label, String style) {
             super(new GridBagLayout());
             button = new PillButton(label);
-            PillButton.small(button, "outline");
+            PillButton.small(button, style);
             add(button);
         }
 
