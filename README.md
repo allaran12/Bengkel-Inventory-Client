@@ -2,32 +2,44 @@
 
 Aplikasi desktop Java Swing untuk mengelola inventaris, mencatat pembelian dan penjualan, menyesuaikan stok, serta melihat dashboard dan laporan. Client berkomunikasi dengan backend melalui REST API.
 
-## Tampilan aplikasi
+## Tampilan dan alur penggunaan
+
+Tema biru berbasis FlatLaf menyelaraskan warna, tipografi, ikon, tombol, tabel, dan dialog di seluruh aplikasi.
+
+- **Login.** Foto gudang tampil di sisi kiri dan formulir masuk di sisi kanan. Pesan kesalahan ditampilkan di dekat kolom isian, dan **Pengaturan server** dapat dibuka sebelum masuk.
+- **Navigasi.** Menu di sisi kiri mengelompokkan halaman ke dalam Ringkasan, Transaksi, Stok, Data Master, dan Laporan. Halaman aktif diberi sorotan. Bilah atas menampilkan tanggal, status koneksi, dan tombol profil.
+- **Dashboard.** Pilih **Hari ini**, **7 hari**, **Bulan ini**, atau **Pilih tanggal**. Enam kartu menampilkan jumlah jenis barang, stok rendah, stok habis, total pembelian, total penjualan, dan estimasi keuntungan. Klik kartu untuk membuka halaman terkait atau gunakan **Catat Pembelian** pada tabel **Barang yang Perlu Dibeli**. Tabel **Transaksi Terbaru** menampilkan ringkasan pembelian dan penjualan.
+- **Tabel, formulir, dan laporan.** Halaman inventaris dan transaksi memakai gaya tabel dan formulir yang konsisten. Label berwarna membantu membedakan status stok. Di halaman **Laporan**, pilih periode dan filter yang tersedia, lalu gunakan **Ekspor CSV** untuk menyimpan hasil.
+- **Profil.** Klik nama pengguna di bilah atas untuk membuka panel profil. Panel menampilkan nama dan peran pengguna serta tombol **Keluar**. Admin juga dapat membuka **Cadangkan & Pulihkan Data** dari panel ini.
 
 ### Login
 
-![Layar Login Inventaris Bengkel dengan kolom username dan kata sandi](docs/screenshots/login.png)
+![Layar Login Inventaris Bengkel dengan kolom nama pengguna dan kata sandi](docs/screenshots/login.png)
 
 ### Dashboard
 
 ![Dashboard dengan ringkasan stok, nilai transaksi, barang yang perlu dibeli, dan transaksi terbaru](docs/screenshots/dashboard.png)
 
-Screenshot Dashboard menggunakan data contoh.
+Tangkapan layar Dashboard menggunakan data contoh.
 
-## Menjalankan dari NetBeans 22
+## Menjalankan client
 
-1. Instal JDK 21 dan NetBeans 22. Jika JDK 21 belum terdaftar, buka **Tools → Java Platforms → Add Platform** lalu pilih folder instalasi JDK 21.
-2. Jalankan [backend](https://github.com/allaran12/Bengkel-Inventory-Backend) beserta database MySQL sesuai panduan backend. Port bawaan API adalah `8080`.
-3. Di NetBeans, pilih **File → Open Project**. Buka folder hasil clone yang berisi `pom.xml`, atau folder `SistemInventarisClient` jika memakai salinan repositori gabungan.
-4. Pilih proyek client dan tekan **F6** (**Run Project**). Jika NetBeans meminta kelas utama, pilih `com.bengkel.inventory.desktop.BengkelDesktopApp`.
-5. Di layar Login, masuk dengan akun yang disiapkan di backend. Jika alamat API berbeda dari `http://localhost:8080`, buka **Pengaturan server**, masukkan alamat dan port yang sesuai, lalu simpan sebelum login.
+Siapkan JDK 21. Jalankan backend dan database MySQL sesuai panduan proyek. [Panduan backend](https://github.com/allaran12/Bengkel-Inventory-Backend)
 
-## Menjalankan dari terminal
+### Terminal
 
-Dengan JDK 21 dan Maven, jalankan perintah berikut dari folder yang berisi `pom.xml`.
+Dengan Maven, jalankan perintah berikut dari folder yang berisi `pom.xml`.
 
 ```sh
 mvn compile exec:java
 ```
 
 Jalankan `mvn verify` untuk membangun client dan menjalankan tes.
+
+### NetBeans 22
+
+Jika JDK 21 belum terdaftar, buka **Tools → Java Platforms → Add Platform** dan pilih folder instalasi JDK 21. Dari **File → Open Project**, buka folder yang berisi `pom.xml` sebagai proyek Maven, lalu tekan **F6**. Jika NetBeans meminta kelas utama, pilih `com.bengkel.inventory.desktop.BengkelDesktopApp`.
+
+### Koneksi ke server
+
+Client memakai alamat `http://localhost:8080` secara bawaan. Jika backend berjalan di alamat atau port lain, buka **Pengaturan server** di layar Login dan simpan alamat yang sesuai. Masuk dengan akun yang disiapkan di backend.
