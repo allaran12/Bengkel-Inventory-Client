@@ -148,13 +148,14 @@ public class ProductListPanel extends BasePagePanel {
     @Override public void onPageShown() {
         consumeDataStale();
         load(page);
-        if (canEdit) loadFilterOptions();
+        loadFilterOptions();
     }
 
     @Override protected boolean isAffected(AppEventBus.DataChanged event) { return true; }
 
     private void buildPage() {
-        JButton addButton = new JButton("Tambah Barang");
+        JButton addButton = new JButton("+ Tambah Barang");
+        PillButton.style(addButton, "primary");
         addButton.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         addButton.getAccessibleContext().setAccessibleName("Tambah barang baru");
         addButton.addActionListener(event -> editProduct(null));
@@ -163,6 +164,7 @@ public class ProductListPanel extends BasePagePanel {
         searchField.setToolTipText("Cari kode atau nama barang");
         searchField.getAccessibleContext().setAccessibleName("Cari kode atau nama barang");
         searchField.putClientProperty("JTextField.placeholderText", "Cari kode atau nama barang");
+        searchField.addActionListener(event -> { searchTimer.stop(); load(0); });
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent event) { searchTimer.restart(); }
             @Override public void removeUpdate(DocumentEvent event) { searchTimer.restart(); }
@@ -190,10 +192,8 @@ public class ProductListPanel extends BasePagePanel {
         JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(searchField);
-        if (canEdit) {
-            filters.add(categoryFilter);
-            filters.add(supplierFilter);
-        }
+        filters.add(categoryFilter);
+        if (canEdit) filters.add(supplierFilter);
         filters.add(stockFilter);
         filters.add(statusFilter);
         filters.add(reset);
@@ -208,7 +208,8 @@ public class ProductListPanel extends BasePagePanel {
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
-                int column = table.getTableHeader().columnAtPoint(event.getPoint());
+                int viewColumn = table.getTableHeader().columnAtPoint(event.getPoint());
+                int column = viewColumn < 0 ? -1 : table.convertColumnIndexToModel(viewColumn);
                 if (column >= 0 && column < SORT_FIELDS.length && SORT_FIELDS[column] != null) {
                     String field = SORT_FIELDS[column];
                     ascending = field.equals(sortField) ? !ascending : true;
@@ -236,10 +237,12 @@ public class ProductListPanel extends BasePagePanel {
         table.getColumnModel().getColumn(8).setCellRenderer(new StockBadgeRenderer());
         table.getColumnModel().getColumn(9).setCellRenderer(new ActionRenderer());
         table.getColumnModel().getColumn(9).setCellEditor(new ActionEditor());
-        if (!canEdit) table.removeColumn(table.getColumnModel().getColumn(9));
         ProductCellRenderer cellRenderer = new ProductCellRenderer();
         for (int column : new int[]{0, 1, 2, 3, 4, 5, 6, 7}) {
             table.getColumnModel().getColumn(column).setCellRenderer(cellRenderer);
+        }
+        if (!canEdit) {
+            for (int column : new int[]{9, 4, 3}) table.removeColumn(table.getColumnModel().getColumn(column));
         }
         tableScroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat barang…"), "loading");
@@ -271,7 +274,7 @@ public class ProductListPanel extends BasePagePanel {
         Long selectedSupplier = selectedId(supplierFilter);
         new SwingTask<>(() -> new FilterData(
                 categoryApi.findAll("", "ACTIVE", 0, 100, "namaKategori,asc").content(),
-                supplierApi.findAll("", "ALL", 0, 100, "namaSupplier,asc").content()), result -> {
+                canEdit ? supplierApi.findAll("", "ALL", 0, 100, "namaSupplier,asc").content() : List.of()), result -> {
             updatingFilters = true;
             try {
                 categoryFilter.removeAllItems();
@@ -375,7 +378,8 @@ public class ProductListPanel extends BasePagePanel {
             if (field == null) continue;
             String title = COLUMNS[column];
             if (field.equals(sortField)) title += ascending ? " (A-Z)" : " (Z-A)";
-            table.getColumnModel().getColumn(column).setHeaderValue(title);
+            int view = table.convertColumnIndexToView(column);
+            if (view >= 0) table.getColumnModel().getColumn(view).setHeaderValue(title);
         }
         table.getTableHeader().repaint();
     }
@@ -761,9 +765,14 @@ public class ProductListPanel extends BasePagePanel {
             setBackground(rowColor(product, selected));
             setForeground(selected ? source.getSelectionForeground()
                     : "INACTIVE".equals(product.status()) ? UiColors.TEXT_SECONDARY : UiColors.TEXT_PRIMARY);
-            setFont(column == 0 ? UiTypography.BODY.deriveFont(java.awt.Font.BOLD) : UiTypography.BODY);
+            int modelColumn = source.convertColumnIndexToModel(column);
+            setFont(switch (modelColumn) {
+                case 0 -> UiTypography.CODE;
+                case 1, 5, 6 -> UiTypography.BODY.deriveFont(java.awt.Font.BOLD);
+                default -> UiTypography.BODY;
+            });
             setBorder(BorderFactory.createEmptyBorder(0, UiSpacing.SM, 0, UiSpacing.SM));
-            switch (column) {
+            switch (modelColumn) {
                 case 0 -> setText(product.kodeBarang());
                 case 1 -> setText(product.namaBarang());
                 case 2 -> setText(product.namaKategori());

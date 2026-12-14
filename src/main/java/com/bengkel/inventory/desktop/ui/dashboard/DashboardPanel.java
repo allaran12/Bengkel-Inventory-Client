@@ -144,10 +144,12 @@ public final class DashboardPanel extends BasePagePanel {
         productCard = addCard("Jenis Barang", "products.svg", "Data Barang");
         lowCard = addCard("Stok Rendah", "adjustment.svg", "Data Barang");
         emptyCard = addCard("Stok Habis", "stock.svg", "Data Barang");
-        purchaseCard = addCard("Total Pembelian", "purchase.svg", "Pembelian");
+        if (recordPurchase != null) purchaseCard = addCard("Total Pembelian", "purchase.svg", "Pembelian");
         saleCard = addCard("Total Penjualan", "sale.svg", "Penjualan");
-        profitCard = addCard("Estimasi Keuntungan", "report.svg", "Laporan");
-        profitCard.setToolTipText("Penjualan dikurangi harga modal saat transaksi");
+        if (recordPurchase != null) {
+            profitCard = addCard("Estimasi Keuntungan", "report.svg", "Laporan");
+            profitCard.setToolTipText("Penjualan dikurangi harga modal saat transaksi");
+        }
 
         content.setOpaque(false);
         cardsPanel.setOpaque(false);
@@ -264,9 +266,9 @@ public final class DashboardPanel extends BasePagePanel {
         lowCard.showValue(BigDecimal.valueOf(low), value -> Integer.toString(value.intValue()), low == 0 ? "Semua aman" : "Perlu diperiksa");
         int empty = summary.jumlahStokHabis();
         emptyCard.showValue(BigDecimal.valueOf(empty), value -> Integer.toString(value.intValue()), empty == 0 ? "Semua aman" : "Segera isi ulang");
-        purchaseCard.showValue(summary.nilaiPembelian(), MoneyFormatter::format, "Pada periode ini");
+        if (purchaseCard != null) purchaseCard.showValue(summary.nilaiPembelian(), MoneyFormatter::format, "Pada periode ini");
         saleCard.showValue(summary.nilaiPenjualan(), MoneyFormatter::format, "Pada periode ini");
-        profitCard.showValue(summary.keuntungan(), MoneyFormatter::format, "Berdasarkan transaksi");
+        if (profitCard != null) profitCard.showValue(summary.keuntungan(), MoneyFormatter::format, "Berdasarkan transaksi");
         renderTables();
     }
 
@@ -280,11 +282,13 @@ public final class DashboardPanel extends BasePagePanel {
         tablesPanel.removeAll();
         List<LowStockItemDto> lowStock = summary.barangPerluDibeli() == null ? List.of() : summary.barangPerluDibeli();
         List<RecentTransactionDto> recent = summary.transaksiTerbaru() == null ? List.of() : summary.transaksiTerbaru();
+        if (recordPurchase == null) recent = recent.stream()
+                .filter(transaction -> "PENJUALAN".equalsIgnoreCase(transaction.jenis())).toList();
         JPanel lowPanel = tablePanel("Barang yang Perlu Dibeli", "Data Barang", lowStock.isEmpty()
                 ? new EmptyStatePanel("Semua stok aman", "Tidak ada barang di bawah stok minimum.", null, null)
                 : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size())),
                         recordPurchase != null), false), lowStock.size());
-        JPanel recentPanel = tablePanel("Transaksi Terbaru", "Laporan", recent.isEmpty()
+        JPanel recentPanel = tablePanel("Transaksi Terbaru", recordPurchase == null ? "Penjualan" : "Laporan", recent.isEmpty()
                 ? new EmptyStatePanel("Belum ada transaksi", "Transaksi terbaru akan tampil di sini.", null, null)
                 : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true), 0);
         int gap = UIScale.scale(UiSpacing.SM);

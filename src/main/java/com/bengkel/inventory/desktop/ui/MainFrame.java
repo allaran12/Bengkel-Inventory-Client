@@ -173,11 +173,11 @@ public class MainFrame extends JFrame {
                     case "Data Barang" -> new com.bengkel.inventory.desktop.ui.product.ProductListPanel(
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient),
                             new CategoryApi(apiClient), new SupplierApi(apiClient),
-                            "OPERATOR".equals(login.namaRole()) ? null : product -> {
+                            "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : product -> {
                                 openPurchase(product);
-                            }, "OPERATOR".equals(login.namaRole()) ? null : this::openStockAdjustment,
-                            "OPERATOR".equals(login.namaRole()) ? null : this::openStockMovements,
-                            !"OPERATOR".equals(login.namaRole()));
+                            }, "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : this::openStockAdjustment,
+                            "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : this::openStockMovements,
+                            !"OPERATOR".equalsIgnoreCase(login.namaRole()));
                     default -> createPlaceholder(item.page());
                 };
                 pagePanels.put(item.page(), panel);
@@ -226,7 +226,7 @@ public class MainFrame extends JFrame {
 
     private SalePanel createSalePanel() {
         salePanel = new SalePanel(new com.bengkel.inventory.desktop.api.SaleApi(apiClient),
-                new com.bengkel.inventory.desktop.api.ProductApi(apiClient));
+                new com.bengkel.inventory.desktop.api.ProductApi(apiClient), "ADMIN".equalsIgnoreCase(login.namaRole()));
         return salePanel;
     }
 
@@ -315,7 +315,7 @@ public class MainFrame extends JFrame {
         menuPanel.setOpaque(false);
         menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
         menuPanel.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(UiSpacing.SM), 0, UIScale.scale(UiSpacing.SM)));
-        boolean operator = "OPERATOR".equals(login.namaRole());
+        boolean operator = "OPERATOR".equalsIgnoreCase(login.namaRole());
         List<JLabel> groups = new ArrayList<>();
         for (MenuItem item : MENU) {
             if (item.page() == null) {
@@ -520,7 +520,7 @@ public class MainFrame extends JFrame {
     }
 
     private boolean canOpenPage(String page) {
-        return !"OPERATOR".equals(login.namaRole()) || List.of("Dashboard", "Penjualan", "Data Barang").contains(page);
+        return !"OPERATOR".equalsIgnoreCase(login.namaRole()) || List.of("Dashboard", "Penjualan", "Data Barang").contains(page);
     }
 
     private void showPage(String page) {
@@ -543,7 +543,8 @@ public class MainFrame extends JFrame {
             case "Dashboard" -> "Ringkasan stok dan transaksi";
             case "Kategori" -> "Kelola kategori barang";
             case "Supplier" -> "Kelola data pemasok barang bengkel";
-            case "Data Barang" -> "Kelola barang, harga, dan stok minimum";
+            case "Data Barang" -> "OPERATOR".equalsIgnoreCase(login.namaRole())
+                    ? "Lihat barang dan stok" : "Kelola barang, harga, dan stok minimum";
             case "Penjualan" -> "Catat penjualan dan pantau barang keluar";
             case "Pembelian" -> "Catat pembelian dan pantau barang masuk";
             case "Mutasi Stok" -> "Riwayat keluar-masuk setiap barang";

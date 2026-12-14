@@ -170,6 +170,7 @@ public class ApiClient {
     }
 
     private ApiException error(int status, String responseBody) {
+        if (status == 403) return new ApiException(403, "FORBIDDEN", "Anda tidak memiliki hak akses", List.of());
         try {
             ErrorResponse error = objectMapper.readValue(responseBody, ErrorResponse.class);
             return new ApiException(status, error.code(), error.message(), error.errors());
