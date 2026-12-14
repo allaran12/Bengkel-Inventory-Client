@@ -42,9 +42,10 @@ public final class StatCard extends RoundedPanel {
         setFocusable(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         getAccessibleContext().setAccessibleName(title);
-        int padding = UIScale.scale(UiSpacing.MD);
-        setBorder(BorderFactory.createEmptyBorder(padding - UIScale.scale(UiSpacing.XS), padding,
-                UIScale.scale(UiMetrics.SHADOW_DEPTH), padding));
+        int horizontalPadding = UIScale.scale(UiSpacing.MD);
+        int verticalPadding = UIScale.scale(UiSpacing.SM + UiSpacing.XS);
+        setBorder(BorderFactory.createEmptyBorder(verticalPadding, horizontalPadding,
+                verticalPadding + UIScale.scale(UiMetrics.SHADOW_DEPTH), horizontalPadding));
 
         JPanel stack = new JPanel();
         stack.setOpaque(false);
@@ -65,12 +66,12 @@ public final class StatCard extends RoundedPanel {
         amount.setFont(UiTypography.STAT);
         amount.setForeground(UiColors.TEXT_PRIMARY);
         stack.add(amount);
+        stack.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
         detail.setAlignmentX(LEFT_ALIGNMENT);
         detail.setForeground(UiColors.TEXT_SECONDARY);
         detail.setFont(UiTypography.SMALL);
         stack.add(detail);
         add(stack, BorderLayout.CENTER);
-        setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.STAT_HEIGHT)));
 
         getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "open");
         getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "open");
@@ -91,10 +92,14 @@ public final class StatCard extends RoundedPanel {
         showValue("…", "");
     }
 
+    @Override public Dimension getPreferredSize() {
+        return new Dimension(0, Math.max(super.getPreferredSize().height, UIScale.scale(UiMetrics.STAT_HEIGHT)));
+    }
+
     public void showValue(String value, String caption) {
         amount.setText(value);
         amount.setToolTipText(value);
-        detail.setText(caption);
+        detail.setText(caption.isEmpty() ? " " : caption);
     }
 
     public void setLoading(boolean loading) {
