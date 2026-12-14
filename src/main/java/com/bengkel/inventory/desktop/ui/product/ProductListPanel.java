@@ -107,6 +107,7 @@ public class ProductListPanel extends BasePagePanel {
     private boolean ascending = true;
     private int requestSequence;
     private boolean updatingFilters;
+    private final boolean canEdit;
 
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi) {
         this(productApi, categoryApi, supplierApi, null);
@@ -119,7 +120,14 @@ public class ProductListPanel extends BasePagePanel {
 
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
             Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements) {
+        this(productApi, categoryApi, supplierApi, onPurchase, onAdjustment, onMovements, true);
+    }
+
+    public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
+            Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements,
+            boolean canEdit) {
         super("Data Barang", "Kelola barang, harga, dan stok minimum.");
+        this.canEdit = canEdit;
         this.productApi = productApi;
         this.categoryApi = categoryApi;
         this.supplierApi = supplierApi;
@@ -127,8 +135,9 @@ public class ProductListPanel extends BasePagePanel {
         this.onAdjustment = onAdjustment;
         this.onMovements = onMovements;
         emptyState = new EmptyStatePanel("Barang belum ditemukan",
-                "Coba ubah kata pencarian atau filter, atau tambahkan barang baru.",
-                "Tambah Barang", () -> editProduct(null));
+                canEdit ? "Coba ubah kata pencarian atau filter, atau tambahkan barang baru."
+                        : "Coba ubah kata pencarian atau filter.",
+                canEdit ? "Tambah Barang" : null, () -> editProduct(null));
         errorState = new JPanel(new BorderLayout());
         searchTimer = new Timer(350, event -> load(0));
         searchTimer.setRepeats(false);
@@ -139,7 +148,7 @@ public class ProductListPanel extends BasePagePanel {
     @Override public void onPageShown() {
         consumeDataStale();
         load(page);
-        loadFilterOptions();
+        if (canEdit) loadFilterOptions();
     }
 
     @Override protected boolean isAffected(AppEventBus.DataChanged event) { return true; }
@@ -149,7 +158,7 @@ public class ProductListPanel extends BasePagePanel {
         addButton.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         addButton.getAccessibleContext().setAccessibleName("Tambah barang baru");
         addButton.addActionListener(event -> editProduct(null));
-        setHeaderAction(addButton);
+        if (canEdit) setHeaderAction(addButton);
 
         searchField.setToolTipText("Cari kode atau nama barang");
         searchField.getAccessibleContext().setAccessibleName("Cari kode atau nama barang");
@@ -181,8 +190,10 @@ public class ProductListPanel extends BasePagePanel {
         JPanel filters = new JPanel(new WrappingFlowLayout());
         filters.setOpaque(false);
         filters.add(searchField);
-        filters.add(categoryFilter);
-        filters.add(supplierFilter);
+        if (canEdit) {
+            filters.add(categoryFilter);
+            filters.add(supplierFilter);
+        }
         filters.add(stockFilter);
         filters.add(statusFilter);
         filters.add(reset);
@@ -225,6 +236,7 @@ public class ProductListPanel extends BasePagePanel {
         table.getColumnModel().getColumn(8).setCellRenderer(new StockBadgeRenderer());
         table.getColumnModel().getColumn(9).setCellRenderer(new ActionRenderer());
         table.getColumnModel().getColumn(9).setCellEditor(new ActionEditor());
+        if (!canEdit) table.removeColumn(table.getColumnModel().getColumn(9));
         ProductCellRenderer cellRenderer = new ProductCellRenderer();
         for (int column : new int[]{0, 1, 2, 3, 4, 5, 6, 7}) {
             table.getColumnModel().getColumn(column).setCellRenderer(cellRenderer);
@@ -369,6 +381,7 @@ public class ProductListPanel extends BasePagePanel {
     }
 
     private void editProduct(ProductDto product) {
+        if (!canEdit) return;
         new ProductFormDialog(product, () -> {
             AppEventBus.publish(AppEventBus.Kind.PRODUCT);
             Toast.show(getRootPane().getLayeredPane(),

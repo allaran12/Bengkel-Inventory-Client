@@ -123,7 +123,7 @@ public final class TableStyle {
         int width = table.getColumnModel().getColumn(column).getWidth();
         var insets = label.getInsets();
         return text != null && label.getFontMetrics(label.getFont()).stringWidth(text)
-                + insets.left + insets.right > width ? text : null;
+                + insets.left + insets.right > width ? PlainText.tooltip(text) : null;
     }
 
     private static void setHoveredRow(JTable table, int row) {
@@ -179,6 +179,10 @@ public final class TableStyle {
     }
 
     public static class CellRenderer extends DefaultTableCellRenderer {
+        public CellRenderer() {
+            PlainText.disableMarkup(this);
+        }
+
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
                 boolean focused, int row, int column) {

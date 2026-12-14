@@ -28,7 +28,7 @@ public class Toast extends RoundedPanel {
                 : type == Type.ERROR ? UiColors.DANGER_BG : UiColors.INFO_BG;
         setSurface(background);
         setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.MD, UiSpacing.SM, UiSpacing.SM));
-        JLabel text = new JLabel(message);
+        JLabel text = PlainText.label(message);
         text.setFont(UiTypography.BODY);
         text.setForeground(foreground);
         add(text, BorderLayout.CENTER);

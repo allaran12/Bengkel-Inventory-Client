@@ -18,20 +18,18 @@ public final class UiColors {
     public static final Color TEXT_PRIMARY = Color.decode("#1F2340");
     public static final Color TEXT_SECONDARY = Color.decode("#565F73");
     public static final Color TEXT_DISABLED = Color.decode("#8490A4");
-    public static final Color TEXT_QUIET = Color.decode("#444F64");
     public static final Color SURFACE_HOVER = Color.decode("#F3F6FC");
     public static final Color PROFILE_HOVER = SURFACE_HOVER;
 
     public static final Color DISABLED_BUTTON = Color.decode("#DAE1ED");
     public static final Color TRANSPARENT = withAlpha(BG_SURFACE, 0);
 
-    public static final Color SIDEBAR_BG = BG_SURFACE;
-    public static final Color SIDEBAR_TEXT = TEXT_QUIET;
+    public static final Color SIDEBAR_BG = PRIMARY;
+    public static final Color SIDEBAR_TEXT = BG_SURFACE;
     public static final Color SIDEBAR_ACTIVE = PRIMARY_SOFT;
-    public static final Color SIDEBAR_GROUP = Color.decode("#606A7E");
-    public static final Color SIDEBAR_HOVER = SURFACE_HOVER;
-    public static final Color SIDEBAR_MUTED = TEXT_SECONDARY;
-    public static final Color SIDEBAR_ICON = Color.decode("#EEF2F8");
+    public static final Color SIDEBAR_HOVER = PRIMARY_HOVER;
+    public static final Color SIDEBAR_MUTED = PRIMARY_SOFT;
+    public static final Color SIDEBAR_ICON = PRIMARY_HOVER;
     public static final Color SIDEBAR_ICON_ACTIVE = Color.decode("#D8E6FB");
 
     public static final Color SUCCESS = Color.decode("#1E6B3A");

@@ -12,6 +12,7 @@ public final class NamedItemRenderer<T> extends DefaultListCellRenderer {
     private final String placeholder;
 
     public NamedItemRenderer(Function<T, String> label, String placeholder) {
+        PlainText.disableMarkup(this);
         this.label = label;
         this.placeholder = placeholder;
     }

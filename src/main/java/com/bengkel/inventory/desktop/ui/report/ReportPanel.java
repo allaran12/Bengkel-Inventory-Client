@@ -10,6 +10,7 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.PageDto;
@@ -167,7 +168,7 @@ public class ReportPanel extends BasePagePanel {
             show.setEnabled(false);
             String requestedSort=sort;
             new SwingTask<>(()->api.find(kind,from,to,productId,categoryId,supplierId,requestedPage,20,stockFilter,requestedSort),
-                    this::loaded,error->{show.setEnabled(true);JOptionPane.showMessageDialog(this,error.getMessage(),"Laporan gagal dimuat",JOptionPane.ERROR_MESSAGE);},
+                    this::loaded,error->{show.setEnabled(true);JOptionPane.showMessageDialog(this,PlainText.label(error.getMessage()),"Laporan gagal dimuat",JOptionPane.ERROR_MESSAGE);},
                     ()->show.setEnabled(true)).execute();
         }
         void loaded(PageDto<JsonNode> result) {
@@ -201,11 +202,13 @@ public class ReportPanel extends BasePagePanel {
             Path target=file;
             new SwingTask<>(()->{String csv=api.exportCsv(kind,from,to,productId,categoryId,supplierId,stockFilter);Files.writeString(target,csv,StandardCharsets.UTF_8);return target;},
                     saved->JOptionPane.showMessageDialog(this,"CSV tersimpan: "+saved,"Ekspor selesai",JOptionPane.INFORMATION_MESSAGE),
-                    error->JOptionPane.showMessageDialog(this,error.getMessage(),"Ekspor gagal",JOptionPane.ERROR_MESSAGE),()->{}).execute();
+                    error->JOptionPane.showMessageDialog(this,PlainText.label(error.getMessage()),"Ekspor gagal",JOptionPane.ERROR_MESSAGE),()->{}).execute();
         }
     }
 
     private static final class FilterRenderer extends DefaultListCellRenderer {
+        private FilterRenderer() { PlainText.disableMarkup(this); }
+
         @Override public java.awt.Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
             super.getListCellRendererComponent(list,value,index,selected,focus); setText(value instanceof FilterOption option?option.label():""); return this;
         }

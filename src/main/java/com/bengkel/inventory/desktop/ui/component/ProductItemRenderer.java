@@ -15,7 +15,7 @@ import javax.swing.ListCellRenderer;
 public final class ProductItemRenderer extends JPanel implements ListCellRenderer<Object> {
 
     public static final String PLACEHOLDER = "Pilih barang\u2026";
-    private final JLabel text = new JLabel();
+    private final JLabel text = PlainText.label("");
     private final JLabel badge = new JLabel();
 
     public ProductItemRenderer() {

@@ -12,6 +12,16 @@ Tema biru berbasis FlatLaf menyelaraskan warna, tipografi, ikon, tombol, tabel, 
 - **Tabel, formulir, dan laporan.** Halaman inventaris dan transaksi memakai gaya tabel dan formulir yang konsisten. Label berwarna membantu membedakan status stok. Di halaman **Laporan**, pilih periode dan filter yang tersedia, lalu gunakan **Ekspor CSV** untuk menyimpan hasil.
 - **Profil.** Klik nama pengguna di bilah atas untuk membuka panel profil. Panel menampilkan nama dan peran pengguna serta tombol **Keluar**. Admin juga dapat membuka **Cadangkan & Pulihkan Data** dari panel ini.
 
+### Login
+
+![Layar Login Inventaris Bengkel dengan kolom nama pengguna dan kata sandi](docs/screenshots/login.png)
+
+### Dashboard
+
+![Dashboard dengan ringkasan stok, nilai transaksi, barang yang perlu dibeli, dan transaksi terbaru](docs/screenshots/dashboard.png)
+
+Tangkapan layar Dashboard menggunakan data contoh.
+
 ## Menjalankan client
 
 Siapkan JDK 21. Jalankan backend dan database MySQL sesuai panduan proyek. [Panduan backend](https://github.com/allaran12/Bengkel-Inventory-Backend)
@@ -28,7 +38,7 @@ Jalankan `mvn verify` untuk membangun client dan menjalankan tes.
 
 ### NetBeans 22
 
-Buka folder yang berisi `pom.xml` sebagai proyek Maven, lalu tekan **F6** untuk menjalankan proyek. Jika NetBeans meminta kelas utama, pilih `com.bengkel.inventory.desktop.BengkelDesktopApp`.
+Jika JDK 21 belum terdaftar, buka **Tools → Java Platforms → Add Platform** dan pilih folder instalasi JDK 21. Dari **File → Open Project**, buka folder yang berisi `pom.xml` sebagai proyek Maven, lalu tekan **F6**. Jika NetBeans meminta kelas utama, pilih `com.bengkel.inventory.desktop.BengkelDesktopApp`.
 
 ### Koneksi ke server
 

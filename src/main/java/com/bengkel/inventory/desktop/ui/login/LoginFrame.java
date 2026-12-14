@@ -9,6 +9,8 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiMetrics;
 import com.bengkel.inventory.desktop.ui.component.GradientBackgroundPanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.PlainText;
+import java.util.Arrays;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -49,7 +51,7 @@ public class LoginFrame extends JFrame {
     private final JPasswordField password = new JPasswordField();
     private final char passwordEchoChar = password.getEchoChar();
     private final JPanel errorBanner = new JPanel(new BorderLayout(UiSpacing.SM, 0));
-    private final JLabel error = new JLabel();
+    private final JLabel error = PlainText.label("");
     private final JButton submit = new JButton("Login");
     private final JButton settings = new JButton("Pengaturan server");
 
@@ -166,14 +168,21 @@ public class LoginFrame extends JFrame {
     private void login() {
         if (!submit.isEnabled()) return;
         String user = username.getText().trim();
-        String pass = new String(password.getPassword());
-        if (user.isBlank() || pass.isBlank()) {
+        char[] pass = password.getPassword();
+        if (user.isBlank() || java.nio.CharBuffer.wrap(pass).chars().allMatch(Character::isWhitespace)) {
+            Arrays.fill(pass, '\0');
             showError("Nama pengguna dan kata sandi wajib diisi.");
             return;
         }
         errorBanner.setVisible(false);
         setBusy(true);
-        new SwingTask<>(() -> authApi.login(user, pass), result -> {
+        new SwingTask<>(() -> {
+            try {
+                return authApi.login(user, pass);
+            } finally {
+                Arrays.fill(pass, '\0');
+            }
+        }, result -> {
             session.start(result.accessToken(), result.username(), result.namaRole());
             onLogin.accept(result);
         }, throwable -> {

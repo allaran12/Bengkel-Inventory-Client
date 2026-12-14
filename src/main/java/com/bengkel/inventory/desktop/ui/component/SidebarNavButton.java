@@ -40,7 +40,7 @@ public final class SidebarNavButton extends JToggleButton {
         int padding = UIScale.scale(UiSpacing.SM);
         setBorder(BorderFactory.createEmptyBorder(0, padding, 0, padding));
         setIconTextGap(padding);
-        setIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON, UiColors.TEXT_SECONDARY));
+        setIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON, UiColors.SIDEBAR_TEXT));
         setSelectedIcon(new NavIcon(resource, UiColors.SIDEBAR_ICON_ACTIVE, UiColors.PRIMARY));
         int height = UIScale.scale(UiSpacing.NAVIGATION_ITEM_HEIGHT);
         setPreferredSize(new Dimension(super.getPreferredSize().width, height));
@@ -84,7 +84,7 @@ public final class SidebarNavButton extends JToggleButton {
             copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, arc, arc, arc);
         }
         if (hasFocus() && keyboardFocus) {
-            copy.setColor(UiColors.PRIMARY);
+            copy.setColor(UiColors.SIDEBAR_TEXT);
             copy.setStroke(new java.awt.BasicStroke(inset));
             copy.drawRoundRect(inset / 2, inset / 2, getWidth() - inset - 1,
                     getHeight() - inset - 1, getHeight(), getHeight());

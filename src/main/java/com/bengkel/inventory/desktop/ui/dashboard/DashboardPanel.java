@@ -280,7 +280,8 @@ public final class DashboardPanel extends BasePagePanel {
         List<RecentTransactionDto> recent = summary.transaksiTerbaru() == null ? List.of() : summary.transaksiTerbaru();
         JPanel lowPanel = tablePanel("Barang yang Perlu Dibeli", "Data Barang", lowStock.isEmpty()
                 ? new EmptyStatePanel("Semua stok aman", "Tidak ada barang di bawah stok minimum.", null, null)
-                : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size()))), false));
+                : table(new LowStockTableModel(lowStock.subList(0, Math.min(PREVIEW_ROWS, lowStock.size())),
+                        recordPurchase != null), false));
         JPanel recentPanel = tablePanel("Transaksi Terbaru", "Laporan", recent.isEmpty()
                 ? new EmptyStatePanel("Belum ada transaksi", "Transaksi terbaru akan tampil di sini.", null, null)
                 : table(new RecentTransactionTableModel(recent.subList(0, Math.min(PREVIEW_ROWS, recent.size()))), true));
@@ -326,7 +327,7 @@ public final class DashboardPanel extends BasePagePanel {
         link.setPreferredSize(new Dimension(link.getPreferredSize().width, UIScale.scale(UiMetrics.TABLE_ACTION_HEIGHT)));
         link.addActionListener(event -> navigate.accept(target));
         heading.add(label, BorderLayout.WEST);
-        heading.add(link, BorderLayout.EAST);
+        if (!"Laporan".equals(target) || recordPurchase != null) heading.add(link, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
         if (body instanceof EmptyStatePanel) {
             body.setPreferredSize(new Dimension(0, UIScale.scale(UiSpacing.DASHBOARD_EMPTY_PANEL_HEIGHT)));
@@ -348,8 +349,8 @@ public final class DashboardPanel extends BasePagePanel {
         TableStyle.apply(table);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setResizingAllowed(false);
-        int[] minimum = recent ? RECENT_MIN_WIDTHS : STOCK_MIN_WIDTHS;
-        int[] preferred = recent ? RECENT_WIDTHS : STOCK_WIDTHS;
+        int[] minimum = recent ? RECENT_MIN_WIDTHS : java.util.Arrays.copyOf(STOCK_MIN_WIDTHS, model.getColumnCount());
+        int[] preferred = recent ? RECENT_WIDTHS : java.util.Arrays.copyOf(STOCK_WIDTHS, model.getColumnCount());
         for (int column = 0; column < minimum.length; column++) {
             table.getColumnModel().getColumn(column).setMinWidth(UIScale.scale(minimum[column]));
         }
@@ -362,8 +363,10 @@ public final class DashboardPanel extends BasePagePanel {
             TableStyle.align(table, 3, SwingConstants.RIGHT);
             TableStyle.align(table, 4, SwingConstants.CENTER);
             table.getColumnModel().getColumn(4).setCellRenderer(new BadgeCellRenderer());
-            table.getColumnModel().getColumn(5).setCellRenderer(new TableStyle.ActionCell("Catat Pembelian"));
-            addPurchaseAction(table, (LowStockTableModel) model);
+            if (recordPurchase != null) {
+                table.getColumnModel().getColumn(5).setCellRenderer(new TableStyle.ActionCell("Catat Pembelian"));
+                addPurchaseAction(table, (LowStockTableModel) model);
+            }
         }
         JScrollPane preview = TableStyle.scrollPane(new JScrollPane(table));
         preview.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
@@ -459,9 +462,13 @@ public final class DashboardPanel extends BasePagePanel {
 
     private static final class LowStockTableModel extends AbstractTableModel {
         private final List<LowStockItemDto> items;
-        private LowStockTableModel(List<LowStockItemDto> items) { this.items = items; }
+        private final boolean showPurchase;
+        private LowStockTableModel(List<LowStockItemDto> items, boolean showPurchase) {
+            this.items = items;
+            this.showPurchase = showPurchase;
+        }
         @Override public int getRowCount() { return items.size(); }
-        @Override public int getColumnCount() { return 6; }
+        @Override public int getColumnCount() { return showPurchase ? 6 : 5; }
         @Override public String getColumnName(int c) { return switch (c) { case 0 -> "Kode"; case 1 -> "Nama Barang"; case 2 -> "Stok"; case 3 -> "Min."; case 4 -> "Status"; default -> ""; }; }
         @Override public Object getValueAt(int r, int c) {
             LowStockItemDto item = items.get(r);

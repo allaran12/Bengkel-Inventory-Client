@@ -8,6 +8,7 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -776,7 +777,7 @@ public class PurchasePanel extends BasePagePanel {
         GridBagConstraints c = constraints();
         addField(meta, c, 0, 0, "No. Transaksi", new JLabel(detail.nomorTransaksi()));
         addField(meta, c, 1, 0, "Tanggal", new JLabel(DateFormatter.format(detail.tanggal())));
-        addField(meta, c, 0, 1, "Supplier", new JLabel(detail.namaSupplier()));
+        addField(meta, c, 0, 1, "Supplier", PlainText.label(detail.namaSupplier()));
         addField(meta, c, 1, 1, "Status", new JLabel("COMPLETED".equals(detail.status()) ? "Selesai" : detail.status()));
         String[] columns = {"Kode", "Nama Barang", "Satuan", "Jumlah", "Harga Beli", "Subtotal"};
         Object[][] rows = detail.details().stream().map(item -> new Object[]{item.kodeBarang(), item.namaBarang(),

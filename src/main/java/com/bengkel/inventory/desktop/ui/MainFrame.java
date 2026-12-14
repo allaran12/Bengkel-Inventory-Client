@@ -30,6 +30,7 @@ import com.bengkel.inventory.desktop.ui.component.GradientBackgroundPanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.SidebarNavButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.MessageDialog;
@@ -146,7 +147,7 @@ public class MainFrame extends JFrame {
         main.add(buildTopbar(), BorderLayout.NORTH);
         cards.setOpaque(false);
         for (MenuItem item : MENU) {
-            if (item.page() != null) {
+            if (item.page() != null && canOpenPage(item.page())) {
                 BasePagePanel panel = switch (item.page()) {
                     case "Kategori" -> new CategoryListPanel(new CategoryApi(apiClient));
                     case "Supplier" -> new SupplierListPanel(new SupplierApi(apiClient));
@@ -155,12 +156,12 @@ public class MainFrame extends JFrame {
                     case "Penyesuaian Stok" -> createStockAdjustmentPanel();
                     case "Mutasi Stok" -> createStockMovementPanel();
                     case "Dashboard" -> new DashboardPanel(new DashboardApi(apiClient), this::showPage,
-                            lowStockItem -> {
+                            canOpenPage("Pembelian") ? lowStockItem -> {
                                 if (purchasePanel != null) {
                                     showPage("Pembelian");
                                     purchasePanel.openNewPurchase(null);
                                 }
-                            }, this::setConnectivity);
+                            } : null, this::setConnectivity);
                     case "Laporan" -> new ReportPanel(new com.bengkel.inventory.desktop.api.ReportApi(apiClient),
                             new com.bengkel.inventory.desktop.api.ProductApi(apiClient), new CategoryApi(apiClient),
                             new SupplierApi(apiClient));
@@ -170,7 +171,8 @@ public class MainFrame extends JFrame {
                             "OPERATOR".equals(login.namaRole()) ? null : product -> {
                                 openPurchase(product);
                             }, "OPERATOR".equals(login.namaRole()) ? null : this::openStockAdjustment,
-                            "OPERATOR".equals(login.namaRole()) ? null : this::openStockMovements);
+                            "OPERATOR".equals(login.namaRole()) ? null : this::openStockMovements,
+                            !"OPERATOR".equals(login.namaRole()));
                     default -> createPlaceholder(item.page());
                 };
                 pagePanels.put(item.page(), panel);
@@ -284,17 +286,22 @@ public class MainFrame extends JFrame {
         brand.setBorder(BorderFactory.createEmptyBorder(0, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM));
         JLabel logo = new JLabel(ImageUtil.logo(UIScale.scale(UiSpacing.LOGO_SIDEBAR_SIZE)));
         logo.getAccessibleContext().setAccessibleName("Logo Sistem Inventaris Bengkel");
+        RoundedPanel logoSurface = new RoundedPanel(UiColors.SIDEBAR_ACTIVE, UiMetrics.FORM_RADIUS);
+        logoSurface.setShadow(false);
+        logoSurface.setOutline(null);
+        logoSurface.setLayout(new BorderLayout());
+        logoSurface.add(logo);
         JPanel brandText = new JPanel(new GridLayout(0, 1, 0, 0));
         brandText.setOpaque(false);
         JLabel appName = new JLabel("Inventaris Bengkel");
         appName.setFont(UiTypography.SIDEBAR_TITLE);
-        appName.setForeground(UiColors.TEXT_PRIMARY);
+        appName.setForeground(UiColors.SIDEBAR_TEXT);
         JLabel appCaption = new JLabel("Sistem Bengkel");
         appCaption.setFont(UiTypography.SMALL);
         appCaption.setForeground(UiColors.SIDEBAR_MUTED);
         brandText.add(appName);
         brandText.add(appCaption);
-        brand.add(logo, BorderLayout.WEST);
+        brand.add(logoSurface, BorderLayout.WEST);
         brand.add(brandText, BorderLayout.CENTER);
         sidebar.add(brand, BorderLayout.NORTH);
 
@@ -309,7 +316,7 @@ public class MainFrame extends JFrame {
                 if (operator && !List.of("RINGKASAN", "TRANSAKSI", "DATA MASTER").contains(item.label())) continue;
                 JLabel heading = new JLabel(item.label());
                 heading.setFont(UiTypography.SIDEBAR_GROUP);
-                heading.setForeground(UiColors.SIDEBAR_GROUP);
+                heading.setForeground(UiColors.SIDEBAR_MUTED);
                 heading.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(UiSpacing.SIDEBAR_GROUP_GAP), UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.XS), 0));
                 heading.setAlignmentX(LEFT_ALIGNMENT);
                 groups.add(heading);
@@ -391,7 +398,7 @@ public class MainFrame extends JFrame {
         connection.setLayout(new FlowLayout(FlowLayout.CENTER, UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.SM)));
         connection.add(connectivity);
         JPanel identity = new JPanel(new GridLayout(0, 1, 0, 0)); identity.setOpaque(false);
-        JLabel username = new JLabel(login.username()); username.setFont(UiTypography.SMALL.deriveFont(Font.BOLD)); username.setForeground(UiColors.TEXT_PRIMARY);
+        JLabel username = PlainText.label(login.username()); username.setFont(UiTypography.SMALL.deriveFont(Font.BOLD)); username.setForeground(UiColors.TEXT_PRIMARY);
         JLabel role = new JLabel("ADMIN".equalsIgnoreCase(login.namaRole()) ? "Admin" : "Operator"); role.setFont(UiTypography.SMALL); role.setForeground(UiColors.TEXT_SECONDARY);
         identity.add(username); identity.add(role);
         JButton profile = new JButton();
@@ -515,8 +522,12 @@ public class MainFrame extends JFrame {
         for (AppEventBus.Kind kind : AppEventBus.Kind.values()) AppEventBus.publish(kind);
     }
 
+    private boolean canOpenPage(String page) {
+        return !"OPERATOR".equals(login.namaRole()) || List.of("Dashboard", "Penjualan", "Data Barang").contains(page);
+    }
+
     private void showPage(String page) {
-        if (page == null) return;
+        if (page == null || !canOpenPage(page)) return;
         if ("Pembelian".equals(currentPage) && !page.equals(currentPage)
                 && purchasePanel != null && !purchasePanel.confirmNavigationAway()) {
             navigationButtons.stream().filter(button -> currentPage.equals(button.getActionCommand()))

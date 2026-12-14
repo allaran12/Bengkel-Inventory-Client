@@ -8,6 +8,7 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.PlainText;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -361,8 +362,9 @@ public class SupplierListPanel extends BasePagePanel {
         @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
                 boolean focus, int row, int column) {
             String address = value == null ? "—" : value.toString();
+            PlainText.disableMarkup(this);
             setText(address.length() > 42 ? address.substring(0, 39) + "…" : address);
-            setToolTipText(address);
+            setToolTipText(PlainText.tooltip(address));
             setFont(UiTypography.BODY);
             setBackground(selected ? source.getSelectionBackground() : source.getBackground());
             setForeground(selected ? source.getSelectionForeground() : source.getForeground());
