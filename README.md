@@ -2,17 +2,34 @@
 
 Aplikasi desktop Java Swing untuk mengelola inventaris, mencatat pembelian dan penjualan, menyesuaikan stok, serta melihat dashboard dan laporan. Client berkomunikasi dengan backend melalui REST API.
 
+## Tampilan dan alur penggunaan
+
+Tema biru berbasis FlatLaf menyelaraskan warna, tipografi, ikon, tombol, tabel, dan dialog di seluruh aplikasi.
+
+- **Login.** Foto gudang tampil di sisi kiri dan formulir masuk di sisi kanan. Pesan kesalahan ditampilkan di dekat kolom isian, dan **Pengaturan server** dapat dibuka sebelum masuk.
+- **Navigasi.** Menu di sisi kiri mengelompokkan halaman ke dalam Ringkasan, Transaksi, Stok, Data Master, dan Laporan. Halaman aktif diberi sorotan. Bilah atas menampilkan tanggal, status koneksi, dan tombol profil.
+- **Dashboard.** Pilih **Hari ini**, **7 hari**, **Bulan ini**, atau **Pilih tanggal**. Enam kartu menampilkan jumlah jenis barang, stok rendah, stok habis, total pembelian, total penjualan, dan estimasi keuntungan. Klik kartu untuk membuka halaman terkait atau gunakan **Catat Pembelian** pada tabel **Barang yang Perlu Dibeli**. Tabel **Transaksi Terbaru** menampilkan ringkasan pembelian dan penjualan.
+- **Tabel, formulir, dan laporan.** Halaman inventaris dan transaksi memakai gaya tabel dan formulir yang konsisten. Label berwarna membantu membedakan status stok. Di halaman **Laporan**, pilih periode dan filter yang tersedia, lalu gunakan **Ekspor CSV** untuk menyimpan hasil.
+- **Profil.** Klik nama pengguna di bilah atas untuk membuka panel profil. Panel menampilkan nama dan peran pengguna serta tombol **Keluar**. Admin juga dapat membuka **Cadangkan & Pulihkan Data** dari panel ini.
+
 ## Menjalankan client
 
-1. Siapkan JDK 21 dan Maven. Jalankan [backend](https://github.com/allaran12/Bengkel-Inventory-Backend) terlebih dahulu.
-2. Dari folder yang berisi `pom.xml`, jalankan perintah berikut.
+Siapkan JDK 21. Jalankan backend dan database MySQL sesuai panduan proyek. [Panduan backend](https://github.com/allaran12/Bengkel-Inventory-Backend)
+
+### Terminal
+
+Dengan Maven, jalankan perintah berikut dari folder yang berisi `pom.xml`.
 
 ```sh
 mvn compile exec:java
 ```
 
-Di NetBeans 22, buka folder yang berisi `pom.xml` sebagai proyek Maven, lalu jalankan `com.bengkel.inventory.desktop.BengkelDesktopApp`.
+Jalankan `mvn verify` untuk membangun client dan menjalankan tes.
+
+### NetBeans 22
+
+Buka folder yang berisi `pom.xml` sebagai proyek Maven, lalu tekan **F6** untuk menjalankan proyek. Jika NetBeans meminta kelas utama, pilih `com.bengkel.inventory.desktop.BengkelDesktopApp`.
+
+### Koneksi ke server
 
 Client memakai alamat `http://localhost:8080` secara bawaan. Jika backend berjalan di alamat atau port lain, buka **Pengaturan server** di layar Login dan simpan alamat yang sesuai. Masuk dengan akun yang disiapkan di backend.
-
-Jalankan `mvn verify` untuk membangun client dan menjalankan tes.
