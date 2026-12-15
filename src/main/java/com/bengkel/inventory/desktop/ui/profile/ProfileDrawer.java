@@ -89,7 +89,7 @@ public final class ProfileDrawer extends JPanel {
         close.setText("");
         close.setIcon(new FlatSVGIcon(ICONS + "close.svg", UiSpacing.ICON_SIZE, UiSpacing.ICON_SIZE)
                 .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.PRIMARY)));
-        PillButton.style(close, "secondary");
+        PillButton.style(close, "link");
         close.setToolTipText("Tutup profil (Esc)");
         close.getAccessibleContext().setAccessibleName("Tutup profil");
         close.addActionListener(event -> onClose.run());
@@ -188,6 +188,7 @@ public final class ProfileDrawer extends JPanel {
         card.add(Box.createVerticalStrut(UiSpacing.SM));
         JButton restore = action("Pulihkan Data", UiColors.DANGER);
         restore.addActionListener(event -> restore());
+        restore.setMaximumSize(new Dimension(Integer.MAX_VALUE, restore.getPreferredSize().height));
         addLeft(card, restore);
         return card;
     }

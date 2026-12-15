@@ -188,10 +188,20 @@ public class ReportPanel extends BasePagePanel {
             PillButton.style(show, "secondary");
             PillButton.small(previous, "secondary");
             PillButton.small(next, "secondary");
-            show.addActionListener(e -> { page=0; loadedProfitFilter = null; load(); }); filters.add(show);
+            show.addActionListener(e -> { page=0; loadedProfitFilter = null; load(); });
             PillButton.style(export, "primary");
             export.setIcon(PillButton.outlineIcon("download.svg", UiColors.ON_PRIMARY));
-            export.addActionListener(e -> export()); filters.add(export);
+            export.addActionListener(e -> export());
+            JPanel actions = new JPanel(new WrappingFlowLayout(FlowLayout.RIGHT,
+                    com.formdev.flatlaf.util.UIScale.scale(UiSpacing.SM),
+                    com.formdev.flatlaf.util.UIScale.scale(UiSpacing.XS)));
+            actions.setOpaque(false);
+            actions.add(show);
+            actions.add(export);
+            JPanel toolbar = new JPanel(new BorderLayout());
+            toolbar.setOpaque(false);
+            toolbar.add(filters, BorderLayout.CENTER);
+            toolbar.add(actions, BorderLayout.EAST);
             JTable table = reportTable; TableStyle.apply(table); table.setFillsViewportHeight(true); table.getTableHeader().setReorderingAllowed(false);
             DefaultTableCellRenderer moneyRenderer = new TableStyle.CellRenderer() {
                 @Override protected void setValue(Object value) {
@@ -252,7 +262,7 @@ public class ReportPanel extends BasePagePanel {
             footer.add(pageInfo); footer.add(previous); footer.add(next);
             JPanel heading = new JPanel(new BorderLayout(0, com.formdev.flatlaf.util.UIScale.scale(UiSpacing.MD)));
             heading.setOpaque(false);
-            heading.add(filters, BorderLayout.NORTH);
+            heading.add(toolbar, BorderLayout.NORTH);
             if (kind == Kind.PROFIT) heading.add(profitCards(), BorderLayout.CENTER);
             add(heading, BorderLayout.NORTH);
             add(TableStyle.surface(new JScrollPane(table)), BorderLayout.CENTER);

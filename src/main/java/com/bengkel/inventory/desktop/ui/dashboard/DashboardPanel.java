@@ -522,10 +522,28 @@ public final class DashboardPanel extends BasePagePanel {
                 boolean compact = width < required;
                 table.putClientProperty("dashboard.compact", compact);
                 table.setFont(compact ? UiTypography.SMALL : UiTypography.BODY);
-                TableStyle.setPadding(table, compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING);
+                int padding = compact ? COMPACT_CELL_PADDING : UiSpacing.TABLE_CELL_PADDING;
+                TableStyle.setPadding(table, padding);
                 int[] compactWidths = recent ? RECENT_COMPACT : STOCK_COMPACT;
-                resizeColumns(table, compact ? java.util.Arrays.copyOf(compactWidths, minimum.length) : minimum,
-                        preferred, width);
+                int[] widths = compact ? java.util.Arrays.copyOf(compactWidths, minimum.length) : minimum;
+                if (recent) {
+                    int total = 3;
+                    widths = widths.clone();
+                    int remaining = width;
+                    for (int index = 0; index < total; index++) remaining -= UIScale.scale(widths[index]);
+                    var metrics = table.getFontMetrics(UiTypography.BUTTON_SMALL);
+                    int measured = 0;
+                    for (int row = 0; row < table.getRowCount(); row++) {
+                        measured = Math.max(measured, metrics.stringWidth(String.valueOf(table.getValueAt(row, total))));
+                    }
+                    int amountWidth = UIScale.unscale(measured + 2 * UIScale.scale(padding)) + 1;
+                    widths[total] = Math.max(widths[total], Math.min(amountWidth, UIScale.unscale(remaining)));
+                    int[] preferredRecent = preferred.clone();
+                    preferredRecent[total] = Math.max(preferredRecent[total], widths[total]);
+                    resizeColumns(table, widths, preferredRecent, width);
+                } else {
+                    resizeColumns(table, widths, preferred, width);
+                }
             }
         });
         return preview;

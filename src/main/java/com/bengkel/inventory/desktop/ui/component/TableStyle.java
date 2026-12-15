@@ -62,6 +62,7 @@ public final class TableStyle {
             Component result = headerRenderer.getTableCellRendererComponent(source, value, selected, focused, row, column);
             if (result instanceof JLabel label) {
                 label.setHorizontalAlignment(alignment(source, column));
+                label.setBackground(UiColors.TABLE_HEADER);
                 label.setBorder(headerBorder(source));
                 label.setToolTipText(tooltip(source, label, column));
             }

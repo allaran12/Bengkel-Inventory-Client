@@ -81,11 +81,15 @@ public class LoginFrame extends JFrame {
         root.add(new InventoryHero());
         JPanel right = new JPanel(new GridBagLayout());
         right.setBackground(UiColors.BG_APP);
-        JPanel card = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.PANEL_RADIUS);
-        card.setLayout(new BorderLayout(0, UiSpacing.SM));
+        JPanel card = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.PANEL_RADIUS) {
+            @Override public Dimension getPreferredSize() {
+                return new Dimension(UIScale.scale(UiSpacing.LOGIN_CARD_WIDTH), super.getPreferredSize().height);
+            }
+        };
+        card.setLayout(new BorderLayout(0, UIScale.scale(UiSpacing.SM)));
         int padding = UIScale.scale(UiSpacing.LOGIN_CARD_PADDING);
-        card.setBorder(BorderFactory.createEmptyBorder(padding, padding, padding, padding));
-        card.setPreferredSize(new Dimension(UIScale.scale(UiSpacing.LOGIN_CARD_WIDTH), UIScale.scale(UiSpacing.LOGIN_CARD_HEIGHT)));
+        card.setBorder(BorderFactory.createEmptyBorder(padding, padding,
+                padding + UIScale.scale(UiMetrics.SHADOW_DEPTH), padding));
         card.add(buildBrand(), BorderLayout.NORTH);
         card.add(buildForm(), BorderLayout.CENTER);
         GridBagConstraints constraints = new GridBagConstraints();
@@ -96,15 +100,15 @@ public class LoginFrame extends JFrame {
     }
 
     private JPanel buildBrand() {
-        JPanel brand = new JPanel(new GridLayout(0, 1, 0, UiSpacing.XS));
+        JPanel brand = new JPanel(new BorderLayout(0, UIScale.scale(UiSpacing.XS)));
         brand.setOpaque(false);
         JLabel logo = new JLabel(ImageUtil.logo(UIScale.scale(UiSpacing.LOGO_LOGIN_HEIGHT)));
         logo.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel title = new JLabel("Login", SwingConstants.CENTER);
         title.setFont(UiTypography.LOGIN_TITLE);
         title.setForeground(UiColors.TEXT_PRIMARY);
-        brand.add(logo);
-        brand.add(title);
+        brand.add(logo, BorderLayout.NORTH);
+        brand.add(title, BorderLayout.SOUTH);
         return brand;
     }
 
@@ -146,10 +150,6 @@ public class LoginFrame extends JFrame {
         c.gridy++; c.insets = new Insets(UiSpacing.SM, 0, 0, 0);
         c.fill = GridBagConstraints.NONE;
         form.add(settings, c);
-        c.gridy++; c.weighty = 1; c.fill = GridBagConstraints.BOTH;
-        JPanel spacer = new JPanel();
-        spacer.setOpaque(false);
-        form.add(spacer, c);
 
         password.addActionListener(event -> login());
         return form;

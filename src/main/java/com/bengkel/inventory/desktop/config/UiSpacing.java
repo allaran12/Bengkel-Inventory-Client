@@ -12,7 +12,6 @@ public final class UiSpacing {
     public static final int INPUT_HEIGHT = 40;
     public static final int BUTTON_HEIGHT = 40;
     public static final int LOGIN_CARD_WIDTH = 330;
-    public static final int LOGIN_CARD_HEIGHT = 440;
     public static final int LOGIN_HERO_OVERLAY_ALPHA = 179;
     public static final int SIDEBAR_ITEM_HEIGHT = 46;
     public static final int SIDEBAR_ITEM_RADIUS = UiMetrics.FORM_RADIUS;

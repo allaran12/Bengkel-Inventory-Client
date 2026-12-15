@@ -67,7 +67,7 @@ public final class StatCard extends RoundedPanel {
         getAccessibleContext().setAccessibleName(title);
         int padding = UIScale.scale(UiSpacing.MD);
         setBorder(BorderFactory.createEmptyBorder(padding - UIScale.scale(UiSpacing.XS), padding,
-                UIScale.scale(UiMetrics.SHADOW_DEPTH), padding));
+                UIScale.scale(UiMetrics.SHADOW_DEPTH) + UIScale.scale(UiSpacing.SM), padding));
 
         JPanel stack = new JPanel();
         stack.setOpaque(false);
@@ -93,7 +93,6 @@ public final class StatCard extends RoundedPanel {
         detail.setFont(UiTypography.SMALL);
         stack.add(detail);
         add(stack, BorderLayout.CENTER);
-        setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.STAT_HEIGHT)));
 
         getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "open");
         getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "open");
@@ -113,10 +112,14 @@ public final class StatCard extends RoundedPanel {
         showValue("…", "");
     }
 
+    @Override public Dimension getPreferredSize() {
+        return new Dimension(0, Math.max(super.getPreferredSize().height, UIScale.scale(UiMetrics.STAT_HEIGHT)));
+    }
+
     public void showValue(String value, String caption) {
         amount.show(value);
         amount.setToolTipText(value);
-        detail.setText(caption);
+        detail.setText(caption.isEmpty() ? " " : caption);
     }
 
     public void showValue(java.math.BigDecimal value, java.util.function.Function<java.math.BigDecimal, String> format,
