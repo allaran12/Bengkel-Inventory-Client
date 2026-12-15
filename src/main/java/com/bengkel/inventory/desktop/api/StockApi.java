@@ -15,7 +15,39 @@ public class StockApi {
     private static final TypeReference<ApiResponse<PageDto<StockMovementDto>>> MOVEMENT_PAGE = new TypeReference<>() { };
     private static final TypeReference<ApiResponse<StockAdjustmentDto>> ADJUSTMENT = new TypeReference<>() { };
     private final ApiClient apiClient;
-    public StockApi(ApiClient apiClient) { this.apiClient = apiClient; }
+    private final SaleApi sales;
+    private final PurchaseApi purchases;
+
+    public StockApi(ApiClient apiClient) {
+        this.apiClient = apiClient;
+        sales = new SaleApi(apiClient);
+        purchases = new PurchaseApi(apiClient);
+    }
+
+    public String findMovementSource(StockMovementDto movement) {
+        Long id = movement.sumberId();
+        if (id == null) return null;
+        return switch (movement.tipe() == null ? "" : movement.tipe()) {
+            case "PURCHASE_IN" -> purchases.findById(id).nomorTransaksi();
+            case "SALE_OUT" -> sales.findById(id).nomorTransaksi();
+            case "ADJUSTMENT_IN", "ADJUSTMENT_OUT" -> findAdjustmentReason(movement, id);
+            default -> null;
+        };
+    }
+
+    private String findAdjustmentReason(StockMovementDto movement, long id) {
+        if (movement.productId() == null || movement.tanggal() == null) return null;
+        String day = movement.tanggal().toLocalDate().toString();
+        int page = 0;
+        PageDto<StockAdjustmentDto> results;
+        do {
+            results = findAdjustments(movement.productId(), day, day, page++, 100, "tanggal,desc");
+            for (StockAdjustmentDto row : results.content()) {
+                if (Long.valueOf(id).equals(row.id())) return row.alasan();
+            }
+        } while (page < results.totalPages() && !Thread.currentThread().isInterrupted());
+        return null;
+    }
 
     public StockAdjustmentDto createAdjustment(StockAdjustmentCreateRequest request) {
         return apiClient.post("/api/stock-adjustments", request, ADJUSTMENT);

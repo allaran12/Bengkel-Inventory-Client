@@ -6,15 +6,12 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.formdev.flatlaf.util.UIScale;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -25,28 +22,52 @@ import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
-import javax.swing.Timer;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import com.bengkel.inventory.desktop.ui.motion.Easing;
+import com.bengkel.inventory.desktop.ui.motion.Tween;
 
 public final class StatCard extends RoundedPanel {
-    private final JLabel amount = new JLabel();
+    private final AnimatedAmount amount = new AnimatedAmount();
     private final JLabel detail = new JLabel();
-    private final Timer transition = new Timer(UiMetrics.ANIMATION_TICK, event -> updateHover());
-    private float hover;
-    private float start;
-    private float target;
-    private long startedAt;
+    private Animation transition;
+    private Animation countUp;
+    private java.math.BigDecimal shownValue;
+    private java.math.BigDecimal targetValue;
+    private String targetText;
+    private final java.awt.Color[] hoverColors;
+    private double hover;
+    private final com.bengkel.inventory.desktop.ui.motion.FocusRing focus =
+            new com.bengkel.inventory.desktop.ui.motion.FocusRing(this, UiColors.PRIMARY, UiMetrics.STAT_RADIUS, false);
 
-    public StatCard(String title, String icon, Color iconBackground, Color iconForeground, Runnable open) {
+    public StatCard(String title, String icon, Runnable open) {
         super(UiColors.BG_SURFACE, UiMetrics.STAT_RADIUS);
-        setOutline(null);
+        java.awt.Color iconBg = switch (title) {
+            case "Stok Rendah" -> UiColors.LOW_STOCK_BG;
+            case "Stok Habis" -> UiColors.DANGER_BG;
+            case "Estimasi Keuntungan" -> UiColors.SUCCESS_BG;
+            default -> UiColors.PRIMARY_SOFT;
+        };
+        java.awt.Color iconColor = switch (title) {
+            case "Stok Rendah" -> UiColors.LOW_STOCK;
+            case "Stok Habis" -> UiColors.DANGER;
+            case "Estimasi Keuntungan" -> UiColors.SUCCESS;
+            default -> UiColors.PRIMARY;
+        };
+        hoverColors = Tween.palette(UiColors.CARD_BORDER, switch (title) {
+            case "Stok Rendah" -> UiColors.LOW_STOCK_BORDER;
+            case "Stok Habis" -> UiColors.DANGER_BORDER;
+            default -> UiColors.INFO_BORDER;
+        });
+        setOutline(UiColors.CARD_BORDER);
+        enableLift();
         setLayout(new BorderLayout());
         setFocusable(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         getAccessibleContext().setAccessibleName(title);
-        int horizontalPadding = UIScale.scale(UiSpacing.MD);
-        int verticalPadding = UIScale.scale(UiSpacing.SM + UiSpacing.XS);
-        setBorder(BorderFactory.createEmptyBorder(verticalPadding, horizontalPadding,
-                verticalPadding + UIScale.scale(UiMetrics.SHADOW_DEPTH), horizontalPadding));
+        int padding = UIScale.scale(UiSpacing.MD);
+        setBorder(BorderFactory.createEmptyBorder(padding - UIScale.scale(UiSpacing.XS), padding,
+                UIScale.scale(UiMetrics.SHADOW_DEPTH) + UIScale.scale(UiSpacing.SM), padding));
 
         JPanel stack = new JPanel();
         stack.setOpaque(false);
@@ -56,7 +77,7 @@ public final class StatCard extends RoundedPanel {
         heading.setAlignmentX(LEFT_ALIGNMENT);
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(UiMetrics.ICON_BADGE_SIZE)));
         heading.add(new IconBadge(icon, UiMetrics.STAT_ICON_SIZE, UiMetrics.ICON_BADGE_SIZE,
-                UiMetrics.ICON_BADGE_SIZE, iconBackground, iconForeground), BorderLayout.WEST);
+                UiMetrics.ICON_BADGE_SIZE, iconBg, iconColor), BorderLayout.WEST);
         JLabel label = new JLabel(title);
         label.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         label.setForeground(UiColors.TEXT_PRIMARY);
@@ -65,9 +86,8 @@ public final class StatCard extends RoundedPanel {
         stack.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
         amount.setAlignmentX(LEFT_ALIGNMENT);
         amount.setFont(UiTypography.STAT);
-        amount.setForeground(UiColors.TEXT_PRIMARY);
+        amount.setForeground(iconBg == UiColors.LOW_STOCK_BG || iconBg == UiColors.DANGER_BG ? iconColor : UiColors.TEXT_PRIMARY);
         stack.add(amount);
-        stack.add(Box.createVerticalStrut(UIScale.scale(UiSpacing.XS)));
         detail.setAlignmentX(LEFT_ALIGNMENT);
         detail.setForeground(UiColors.TEXT_SECONDARY);
         detail.setFont(UiTypography.SMALL);
@@ -86,9 +106,8 @@ public final class StatCard extends RoundedPanel {
             @Override public void mouseEntered(MouseEvent event) { animate(true); }
             @Override public void mouseExited(MouseEvent event) { animate(false); }
         });
-        addFocusListener(new FocusAdapter() {
-            @Override public void focusGained(FocusEvent event) { repaint(); }
-            @Override public void focusLost(FocusEvent event) { repaint(); }
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) stopMotion();
         });
         showValue("…", "");
     }
@@ -98,50 +117,101 @@ public final class StatCard extends RoundedPanel {
     }
 
     public void showValue(String value, String caption) {
-        amount.setText(value);
+        amount.show(value);
         amount.setToolTipText(value);
         detail.setText(caption.isEmpty() ? " " : caption);
     }
 
-    public void setLoading(boolean loading) {
-        if (loading) amount.setText("…");
+    public void showValue(java.math.BigDecimal value, java.util.function.Function<java.math.BigDecimal, String> format,
+                          String caption) {
+        detail.setText(caption);
+        if (value != null && targetValue != null && targetValue.compareTo(value) == 0) return;
+        if (countUp != null) countUp.cancel();
+        targetValue = value;
+        targetText = value == null ? "—" : format.apply(value);
+        if (value == null || !isShowing()) {
+            settleAmount();
+            return;
+        }
+        java.math.BigDecimal from = shownValue == null ? java.math.BigDecimal.ZERO : shownValue;
+        java.math.BigDecimal difference = value.subtract(from);
+        int scale = Math.max(0, value.stripTrailingZeros().scale());
+        countUp = AnimationManager.play(500, Easing.EASE_OUT, progress -> {
+            shownValue = progress == 1 ? value : from.add(difference.multiply(java.math.BigDecimal.valueOf(progress)))
+                    .setScale(scale, java.math.RoundingMode.HALF_UP);
+            amount.show(format.apply(shownValue));
+        }, this::settleAmount);
     }
 
-    public void setValueColor(Color color) {
-        amount.setForeground(color);
+    private void settleAmount() {
+        if (targetText == null) return;
+        shownValue = targetValue;
+        amount.show(targetText);
+        amount.setToolTipText(targetText);
+        amount.getAccessibleContext().setAccessibleName(targetText);
     }
 
     private void animate(boolean entered) {
-        start = hover;
-        target = entered ? 1 : 0;
-        startedAt = System.nanoTime();
-        setLifted(entered);
-        transition.restart();
+        if (transition != null) transition.cancel();
+        double start = hover;
+        transition = AnimationManager.play(UiMetrics.HOVER_MILLIS, Easing.EASE_OUT, progress -> {
+            hover = Tween.lerp(start, entered ? 1 : 0, progress);
+            setOutline(Tween.color(hoverColors, hover));
+            setLift(hover);
+        }, () -> { });
     }
 
-    private void updateHover() {
-        float progress = Math.min(1, (System.nanoTime() - startedAt) / (UiMetrics.HOVER_MILLIS * 1_000_000f));
-        hover = start + (target - start) * progress;
-        setSurface(UiColors.mix(UiColors.BG_SURFACE, UiColors.SURFACE_HOVER, hover));
-        if (progress >= 1) transition.stop();
+    @Override protected void paintChildren(Graphics graphics) {
+        super.paintChildren(graphics);
+        focus.paint(graphics);
     }
 
-    @Override protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
-        if (!hasFocus()) return;
-        Graphics2D copy = (Graphics2D) graphics.create();
-        copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int inset = UIScale.scale(UiSpacing.SM);
-        int arc = UIScale.scale(UiMetrics.STAT_RADIUS);
-        copy.setColor(UiColors.PRIMARY);
-        copy.setStroke(new java.awt.BasicStroke(UIScale.scale(UiMetrics.FOCUS_WIDTH)));
-        copy.drawRoundRect(inset, inset / 2, getWidth() - 2 * inset,
-                getHeight() - UIScale.scale(UiMetrics.SHADOW_DEPTH) - inset, arc, arc);
-        copy.dispose();
+    private static final class AnimatedAmount extends JLabel {
+        private final java.awt.Font[] sizes = {
+                UiTypography.STAT, UiTypography.STAT.deriveFont((float) UIScale.scale(23)),
+                UiTypography.STAT.deriveFont((float) UIScale.scale(20)),
+                UiTypography.STAT.deriveFont((float) UIScale.scale(17))
+        };
+        private String value = "…";
+
+        void show(String text) {
+            if (value.equals(text)) return;
+            value = text;
+            repaint();
+        }
+
+        @Override public Dimension getPreferredSize() {
+            return new Dimension(0, getFontMetrics(sizes[0]).getHeight());
+        }
+
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            copy.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            copy.setColor(getForeground());
+            var actual = sizes[sizes.length - 1];
+            for (var size : sizes) {
+                if (getFontMetrics(size).stringWidth(value) <= getWidth()) {
+                    actual = size;
+                    break;
+                }
+            }
+            copy.setFont(actual);
+            var metrics = copy.getFontMetrics();
+            copy.drawString(value, 0, (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
+            copy.dispose();
+        }
     }
 
-    @Override public void removeNotify() {
-        transition.stop();
-        super.removeNotify();
+    private void stopMotion() {
+        if (transition != null) transition.cancel();
+        if (countUp != null) countUp.cancel();
+        settleAmount();
+        hover = 0;
+        setLift(0);
+        setOutline(UiColors.CARD_BORDER);
     }
 }

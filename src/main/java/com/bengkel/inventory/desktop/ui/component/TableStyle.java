@@ -25,7 +25,11 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 
 public final class TableStyle {
+    private static final String HOVER_COLUMN = "inventaris.hoverColumn";
     private static final String HOVER_ROW = "inventaris.hoverRow";
+    private static final String HOVER_ANIMATION = "inventaris.hoverAnimation";
+    private static final Color[] HOVER_PALETTE =
+            com.bengkel.inventory.desktop.ui.motion.Tween.palette(UiColors.BG_SURFACE, UiColors.SURFACE_HOVER);
     private static final String PADDING = "inventaris.tablePadding";
     private static final String ALIGNMENT = "inventaris.tableAlignment";
 
@@ -43,14 +47,14 @@ public final class TableStyle {
         table.setGridColor(UiColors.TABLE_RULE);
         table.setIntercellSpacing(new Dimension(0, UIScale.scale(1)));
         table.setBackground(UiColors.BG_SURFACE);
-        table.setSelectionBackground(UiColors.PRIMARY_SOFT);
+        table.setSelectionBackground(UiColors.TABLE_SELECT);
         table.setSelectionForeground(UiColors.TEXT_PRIMARY);
         table.setFont(UiTypography.BODY);
         table.setFillsViewportHeight(true);
         JTableHeader header = table.getTableHeader();
         header.setFont(UiTypography.TABLE_HEADER);
         header.setForeground(UiColors.TEXT_SECONDARY);
-        header.setBackground(UiColors.TABLE_HEADER_BG);
+        header.setBackground(UiColors.TABLE_HEADER);
         header.setPreferredSize(new Dimension(0, UIScale.scale(UiMetrics.TABLE_HEADER_HEIGHT)));
         header.setReorderingAllowed(false);
         var headerRenderer = header.getDefaultRenderer();
@@ -58,7 +62,7 @@ public final class TableStyle {
             Component result = headerRenderer.getTableCellRendererComponent(source, value, selected, focused, row, column);
             if (result instanceof JLabel label) {
                 label.setHorizontalAlignment(alignment(source, column));
-                label.setBackground(UiColors.TABLE_HEADER_BG);
+                label.setBackground(UiColors.TABLE_HEADER);
                 label.setBorder(headerBorder(source));
                 label.setToolTipText(tooltip(source, label, column));
             }
@@ -67,10 +71,24 @@ public final class TableStyle {
         table.setDefaultRenderer(Object.class, new CellRenderer());
         table.setDefaultRenderer(Number.class, new CellRenderer());
         MouseAdapter hover = new MouseAdapter() {
-            @Override public void mouseMoved(MouseEvent event) { setHoveredRow(table, table.rowAtPoint(event.getPoint())); }
-            @Override public void mouseExited(MouseEvent event) { setHoveredRow(table, -1); }
+            private final java.awt.Cursor ordinary = table.getCursor();
+
+            @Override public void mouseMoved(MouseEvent event) {
+                int row = table.rowAtPoint(event.getPoint()), column = table.columnAtPoint(event.getPoint());
+                setHoveredCell(table, row, column);
+                boolean action = row >= 0 && column >= 0 && table.getColumnModel().getColumn(column)
+                        .getCellRenderer() instanceof ActionCell;
+                table.setCursor(action ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR) : ordinary);
+            }
+
+            @Override public void mouseExited(MouseEvent event) {
+                setHoveredCell(table, -1, -1);
+                table.setCursor(ordinary);
+            }
         };
         table.putClientProperty(HOVER_ROW, -1);
+        table.putClientProperty(HOVER_COLUMN, -1);
+        table.putClientProperty(HOVER_ANIMATION, new RowHover(table));
         table.addMouseMotionListener(hover);
         table.addMouseListener(hover);
     }
@@ -96,9 +114,13 @@ public final class TableStyle {
     }
 
     public static Color rowBackground(JTable table, int row, boolean selected) {
-        if (selected) return UiColors.PRIMARY_SOFT;
-        return Integer.valueOf(row).equals(table.getClientProperty(HOVER_ROW))
-                ? UiColors.SURFACE_HOVER : UiColors.BG_SURFACE;
+        if (selected) return UiColors.TABLE_SELECT;
+        if (table.getClientProperty(HOVER_ANIMATION) instanceof RowHover hover) return hover.color(row);
+        return isHovered(table, row) ? UiColors.SURFACE_HOVER : UiColors.BG_SURFACE;
+    }
+
+    public static boolean isHovered(JTable table, int row) {
+        return Integer.valueOf(row).equals(table.getClientProperty(HOVER_ROW));
     }
 
     public static Border cellPadding() {
@@ -127,18 +149,60 @@ public final class TableStyle {
                 + insets.left + insets.right > width ? PlainText.tooltip(text) : null;
     }
 
-    private static void setHoveredRow(JTable table, int row) {
+    private static void setHoveredCell(JTable table, int row, int column) {
+        int previousColumn = (int) table.getClientProperty(HOVER_COLUMN);
+        table.putClientProperty(HOVER_COLUMN, column);
         int previous = (int) table.getClientProperty(HOVER_ROW);
-        if (previous == row) return;
+        if (previous == row) {
+            if (previousColumn != column) repaintRow(table, row);
+            return;
+        }
         table.putClientProperty(HOVER_ROW, row);
-        repaintRow(table, previous);
-        repaintRow(table, row);
+        if (table.getClientProperty(HOVER_ANIMATION) instanceof RowHover hover) hover.move(previous, row);
     }
 
     private static void repaintRow(JTable table, int row) {
         if (row < 0 || row >= table.getRowCount()) return;
         Rectangle bounds = table.getCellRect(row, 0, true);
         table.repaint(0, bounds.y, table.getWidth(), bounds.height);
+    }
+
+    private static final class RowHover {
+        private final JTable table;
+        private int entering = -1;
+        private int leaving = -1;
+        private double step;
+        private com.bengkel.inventory.desktop.ui.motion.Animation animation;
+
+        RowHover(JTable table) {
+            this.table = table;
+            table.addHierarchyListener(event -> {
+                if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
+                        && !table.isShowing() && animation != null) {
+                    animation.cancel();
+                    step = 1;
+                }
+            });
+        }
+
+        void move(int previous, int next) {
+            if (animation != null) animation.cancel();
+            int interrupted = leaving;
+            leaving = previous;
+            entering = next;
+            repaintRow(table, interrupted);
+            animation = com.bengkel.inventory.desktop.ui.motion.AnimationManager.play(140,
+                    com.bengkel.inventory.desktop.ui.motion.Easing.EASE_OUT, progress -> {
+                        step = progress;
+                        repaintRow(table, entering);
+                        repaintRow(table, leaving);
+                    }, () -> { });
+        }
+
+        Color color(int row) {
+            double progress = row == entering ? step : row == leaving ? 1 - step : 0;
+            return com.bengkel.inventory.desktop.ui.motion.Tween.color(HOVER_PALETTE, progress);
+        }
     }
 
     public static JScrollPane scrollPane(JScrollPane scroll) {
@@ -164,13 +228,13 @@ public final class TableStyle {
         private final PillButton button;
 
         public ActionCell(String label) {
-            this(label, "outline");
-        }
-
-        public ActionCell(String label, String style) {
             super(new GridBagLayout());
             button = new PillButton(label);
-            PillButton.small(button, style);
+            PillButton.small(button, switch (label) {
+                case "Hapus" -> "remove";
+                case "Catat Pembelian" -> "soft-action";
+                default -> "soft";
+            });
             add(button);
         }
 
@@ -178,7 +242,9 @@ public final class TableStyle {
                 boolean focused, int row, int column) {
             setBackground(rowBackground(table, row, selected));
             setBorder(focused ? BorderFactory.createLineBorder(UiColors.PRIMARY) : null);
-            button.getModel().setRollover(focused || getBackground().equals(UiColors.SURFACE_HOVER));
+            boolean hovered = isHovered(table, row) && Integer.valueOf(column).equals(table.getClientProperty(HOVER_COLUMN));
+            if (hovered && "Catat Pembelian".equals(button.getText())) setBackground(UiColors.TABLE_SELECT);
+            button.getModel().setRollover(hovered || focused);
             return this;
         }
     }

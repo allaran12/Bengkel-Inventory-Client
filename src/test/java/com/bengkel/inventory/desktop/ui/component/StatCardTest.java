@@ -1,6 +1,5 @@
 package com.bengkel.inventory.desktop.ui.component;
 
-import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiMetrics;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.formdev.flatlaf.util.UIScale;
@@ -21,7 +20,7 @@ class StatCardTest {
     void showValue_keepsCaptionInsideCardAtDifferentWidths() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var card = new StatCard("Estimasi Keuntungan",
-                    "com/bengkel/inventory/desktop/icons/report.svg", UiColors.SUCCESS_BG, UiColors.SUCCESS, () -> {});
+                    "com/bengkel/inventory/desktop/icons/report.svg", () -> {});
             int loadingHeight = card.getPreferredSize().height;
             card.showValue("Rp 24.000", "Berdasarkan transaksi");
             assertEquals(loadingHeight, card.getPreferredSize().height);
@@ -45,7 +44,7 @@ class StatCardTest {
         SwingUtilities.invokeAndWait(() -> {
             var activations = new AtomicInteger();
             var card = new StatCard("Jenis Barang", "com/bengkel/inventory/desktop/icons/products.svg",
-                    UiColors.PRIMARY_SOFT, UiColors.PRIMARY, activations::incrementAndGet);
+                    activations::incrementAndGet);
 
             for (int key : new int[]{KeyEvent.VK_ENTER, KeyEvent.VK_SPACE}) {
                 Object actionKey = card.getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(key, 0));

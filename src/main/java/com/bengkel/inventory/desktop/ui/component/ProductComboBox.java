@@ -12,9 +12,15 @@ import javax.swing.event.DocumentListener;
 public final class ProductComboBox extends JComboBox<ProductDto> {
 
     private List<ProductDto> products = List.of();
+    private final String placeholder;
     private final JTextField editorField = new JTextField();
+    private ProductDto resolvedProduct;
+    private boolean selectionUpdatePending;
 
-    public ProductComboBox() {
+    public ProductComboBox() { this(ProductItemRenderer.PLACEHOLDER); }
+
+    public ProductComboBox(String placeholder) {
+        this.placeholder = placeholder;
         setEditable(true);
         setRenderer(new ProductItemRenderer());
         setEditor(new BasicComboBoxEditor() {
@@ -23,9 +29,9 @@ public final class ProductComboBox extends JComboBox<ProductDto> {
             }
             @Override public void setItem(Object item) {
                 editorField.setText(item instanceof ProductDto dto ? ProductItemRenderer.displayText(dto)
-                        : ProductItemRenderer.PLACEHOLDER);
+                        : placeholder);
                 editorField.setForeground(item == null
-                        ? com.bengkel.inventory.desktop.config.UiColors.TEXT_DISABLED
+                        ? com.bengkel.inventory.desktop.config.UiColors.TEXT_SECONDARY
                         : com.bengkel.inventory.desktop.config.UiColors.TEXT_PRIMARY);
             }
             @Override public Object getItem() {
@@ -34,12 +40,23 @@ public final class ProductComboBox extends JComboBox<ProductDto> {
             }
         });
         editorField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent event) { repaint(); }
-            @Override public void removeUpdate(DocumentEvent event) { repaint(); }
-            @Override public void changedUpdate(DocumentEvent event) { repaint(); }
+            @Override public void insertUpdate(DocumentEvent event) { scheduleSelectionUpdate(); }
+            @Override public void removeUpdate(DocumentEvent event) { scheduleSelectionUpdate(); }
+            @Override public void changedUpdate(DocumentEvent event) { scheduleSelectionUpdate(); }
         });
         setSelectedItem(null);
         getAccessibleContext().setAccessibleName("Cari barang berdasarkan kode atau nama");
+    }
+
+    private void scheduleSelectionUpdate() {
+        if (selectionUpdatePending) return;
+        selectionUpdatePending = true;
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            selectionUpdatePending = false;
+            ProductDto previous = resolvedProduct;
+            resolvedProduct = getSelectedProduct();
+            firePropertyChange("resolvedProduct", previous, resolvedProduct);
+        });
     }
 
     public void setProducts(List<ProductDto> products) {
@@ -47,10 +64,13 @@ public final class ProductComboBox extends JComboBox<ProductDto> {
         String previousInput = editorField.getText();
         this.products = List.copyOf(products);
         setModel(new javax.swing.DefaultComboBoxModel<>(this.products.toArray(ProductDto[]::new)));
-        if (selected != null) match(selected.kodeBarang()).ifPresent(this::setSelectedItem);
+        if (selected != null) {
+            setSelectedItem(this.products.stream().filter(item -> item.id().equals(selected.id()))
+                    .findFirst().orElse(null));
+        }
         if (selected == null) {
             setSelectedItem(null);
-            if (!previousInput.isBlank() && !ProductItemRenderer.PLACEHOLDER.equals(previousInput)) {
+            if (!previousInput.isBlank() && !placeholder.equals(previousInput)) {
                 editorField.setText(previousInput);
             }
         }
@@ -64,7 +84,7 @@ public final class ProductComboBox extends JComboBox<ProductDto> {
 
     public Optional<ProductDto> match(String query) {
         String normalized = query == null ? "" : query.trim();
-        if (normalized.isEmpty() || ProductItemRenderer.PLACEHOLDER.equals(normalized)) return Optional.empty();
+        if (normalized.isEmpty() || placeholder.equals(normalized)) return Optional.empty();
         Optional<ProductDto> renderedOption = products.stream()
                 .filter(product -> ProductItemRenderer.displayText(product).equalsIgnoreCase(normalized)).findFirst();
         if (renderedOption.isPresent()) return renderedOption;

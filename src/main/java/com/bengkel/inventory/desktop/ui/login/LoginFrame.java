@@ -1,5 +1,6 @@
 package com.bengkel.inventory.desktop.ui.login;
 
+import com.bengkel.inventory.desktop.ui.component.WindowSizing;
 import com.bengkel.inventory.desktop.api.ApiClient;
 import com.bengkel.inventory.desktop.api.ApiException;
 import com.bengkel.inventory.desktop.api.AuthApi;
@@ -7,11 +8,11 @@ import com.bengkel.inventory.desktop.config.ClientConfig;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiMetrics;
-import com.bengkel.inventory.desktop.ui.component.GradientBackgroundPanel;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.PlainText;
 import java.util.Arrays;
 import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.session.UserSession;
@@ -63,10 +64,10 @@ public class LoginFrame extends JFrame {
         this.onLogin = onLogin;
         PillButton.style(settings, "link");
         settings.setFont(UiTypography.SMALL);
-        settings.addActionListener(event -> new ServerSettingsDialog(this, apiClient.config(), onSettings).setVisible(true));
+        settings.addActionListener(event -> ScrimDialog.show(new ServerSettingsDialog(this, apiClient.config(), onSettings)));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(UIScale.scale(UiSpacing.LOGIN_WINDOW_MIN_WIDTH), UIScale.scale(UiSpacing.LOGIN_WINDOW_MIN_HEIGHT)));
-        setSize(UIScale.scale(UiSpacing.LOGIN_WINDOW_WIDTH), UIScale.scale(UiSpacing.LOGIN_WINDOW_HEIGHT));
+        setMinimumSize(WindowSizing.withinScreen(this, UiSpacing.LOGIN_WINDOW_MIN_WIDTH, UiSpacing.LOGIN_WINDOW_MIN_HEIGHT));
+        setSize(WindowSizing.withinScreen(this, UiSpacing.LOGIN_WINDOW_WIDTH, UiSpacing.LOGIN_WINDOW_HEIGHT));
         setContentPane(buildContent());
         getRootPane().setDefaultButton(submit);
         getRootPane().putClientProperty("JComponent.arc", UiSpacing.CARD_RADIUS);
@@ -78,13 +79,14 @@ public class LoginFrame extends JFrame {
         JPanel root = new JPanel(new GridLayout(1, 2));
         root.setBackground(UiColors.BG_SURFACE);
         root.add(new InventoryHero());
-        JPanel right = new GradientBackgroundPanel(new GridBagLayout());
+        JPanel right = new JPanel(new GridBagLayout());
+        right.setBackground(UiColors.BG_APP);
         JPanel card = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.PANEL_RADIUS) {
             @Override public Dimension getPreferredSize() {
                 return new Dimension(UIScale.scale(UiSpacing.LOGIN_CARD_WIDTH), super.getPreferredSize().height);
             }
         };
-        card.setLayout(new BorderLayout(0, UiSpacing.SM));
+        card.setLayout(new BorderLayout(0, UIScale.scale(UiSpacing.SM)));
         int padding = UIScale.scale(UiSpacing.LOGIN_CARD_PADDING);
         card.setBorder(BorderFactory.createEmptyBorder(padding, padding,
                 padding + UIScale.scale(UiMetrics.SHADOW_DEPTH), padding));
@@ -148,13 +150,14 @@ public class LoginFrame extends JFrame {
         c.gridy++; c.insets = new Insets(UiSpacing.SM, 0, 0, 0);
         c.fill = GridBagConstraints.NONE;
         form.add(settings, c);
+
         password.addActionListener(event -> login());
         return form;
     }
 
     private void styleInput(JComponent field) {
         field.setPreferredSize(new Dimension(0, UIScale.scale(UiSpacing.INPUT_HEIGHT)));
-        field.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE, "arc:" + UiMetrics.FORM_RADIUS * 2);
+        field.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE, "arc:" + UiMetrics.FORM_RADIUS);
     }
 
     private void addLabel(JPanel form, GridBagConstraints constraints, String text) {
@@ -219,8 +222,8 @@ public class LoginFrame extends JFrame {
             caption.setBorder(BorderFactory.createEmptyBorder(UiSpacing.XL, UiSpacing.XL, UiSpacing.XL, UiSpacing.XL));
             JLabel logo = new JLabel(ImageUtil.logo(UIScale.scale(UiSpacing.LOGO_SIDEBAR_SIZE)));
             JPanel text = new JPanel(new GridLayout(0, 1, 0, UiSpacing.XS)); text.setOpaque(false);
-            JLabel name = new JLabel("Inventaris Bengkel"); name.setFont(UiTypography.PAGE_TITLE); name.setForeground(UiColors.ON_PRIMARY);
-            JLabel tagline = new JLabel("Stok rapi, operasional lebih lancar."); tagline.setFont(UiTypography.BODY); tagline.setForeground(UiColors.ON_PRIMARY);
+            JLabel name = new JLabel("Inventaris Bengkel"); name.setFont(UiTypography.HERO_TITLE); name.setForeground(UiColors.ON_PRIMARY);
+            JLabel tagline = new JLabel("Stok rapi, operasional lebih lancar."); tagline.setFont(UiTypography.SMALL); tagline.setForeground(UiColors.ON_PRIMARY);
             text.add(name); text.add(tagline);
             caption.add(logo, BorderLayout.WEST); caption.add(text, BorderLayout.CENTER);
             add(caption, BorderLayout.SOUTH);

@@ -7,6 +7,7 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.PageDto;
@@ -36,6 +37,16 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
+import java.awt.GridLayout;
+import com.formdev.flatlaf.util.UIScale;
+import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
+import com.bengkel.inventory.desktop.ui.component.ValidationField;
+import com.bengkel.inventory.desktop.config.UiMetrics;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import com.bengkel.inventory.desktop.ui.motion.Easing;
+import com.bengkel.inventory.desktop.ui.motion.Tween;
 import java.time.LocalDate;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -58,7 +69,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
     private final StockApi stockApi;
     private final ProductApi productApi;
     private final AdjustmentTableModel model = new AdjustmentTableModel();
-    private final JTable table = new JTable(model);
+    private final JTable table = new MotionTable(model);
     private final PaginationBar pagination = new PaginationBar();
     private final DatePicker startDate = datePicker();
     private final DatePicker endDate = datePicker();
@@ -173,7 +184,7 @@ public class StockAdjustmentPanel extends BasePagePanel {
         }
         AdjustmentDialog dialog = new AdjustmentDialog(products, selected == null ? null : selected.id());
         pendingProduct = null;
-        dialog.setVisible(true);
+        ScrimDialog.show(dialog);
     }
 
     private void showError(Throwable throwable) {
@@ -184,9 +195,14 @@ public class StockAdjustmentPanel extends BasePagePanel {
 
     private final class AdjustmentDialog extends JDialog {
         private final ProductComboBox product = new ProductComboBox();
-        private final JLabel systemStock = new JLabel("Pilih barang terlebih dahulu");
+        private final JLabel systemStock = new JLabel("—", SwingConstants.CENTER);
         private final JSpinner physicalStock = new JSpinner(new SpinnerNumberModel(0, 0, Integer.MAX_VALUE, 1));
-        private final JLabel difference = new JLabel("0");
+        private final JLabel difference = new JLabel("0", SwingConstants.CENTER);
+        private final RoundedPanel differenceTile = new RoundedPanel(UiColors.READ_ONLY, UiSpacing.INPUT_RADIUS);
+        private final java.awt.Color[] differenceColors = Tween.palette(UiColors.READ_ONLY, UiColors.LOW_STOCK_BG);
+        private Animation differenceMotion;
+        private double differenceProgress;
+        private boolean hasDifference;
         private final JComboBox<String> reason = new JComboBox<>(new String[]{
             "Stok opname rutin", "Barang rusak", "Barang hilang", "Salah catat"});
         private final JButton save = new JButton("Simpan");
@@ -198,6 +214,13 @@ public class StockAdjustmentPanel extends BasePagePanel {
             super((Window) SwingUtilities.getWindowAncestor(StockAdjustmentPanel.this), "Penyesuaian Stok", ModalityType.APPLICATION_MODAL);
             product.setProducts(products);
             reason.setEditable(true);
+            physicalStock.setEditor(new JSpinner.NumberEditor(physicalStock, "0"));
+            var editor = ((JSpinner.DefaultEditor) physicalStock.getEditor()).getTextField();
+            editor.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                @Override public void insertUpdate(javax.swing.event.DocumentEvent event) { updateDifference(); }
+                @Override public void removeUpdate(javax.swing.event.DocumentEvent event) { updateDifference(); }
+                @Override public void changedUpdate(javax.swing.event.DocumentEvent event) { updateDifference(); }
+            });
             product.addActionListener(event -> updateSelection());
             physicalStock.addChangeListener(event -> updateDifference());
             buildDialog();
@@ -208,57 +231,78 @@ public class StockAdjustmentPanel extends BasePagePanel {
 
         private void buildDialog() {
             JPanel form = new JPanel(new GridBagLayout());
-            form.setBackground(UiColors.BG_SURFACE);
+            form.setOpaque(false);
             form.setBorder(BorderFactory.createEmptyBorder(UiSpacing.LG, UiSpacing.LG, UiSpacing.MD, UiSpacing.LG));
             GridBagConstraints c = new GridBagConstraints(); c.gridx = 0; c.gridy = 0; c.weightx = 1;
             c.fill = GridBagConstraints.HORIZONTAL; c.anchor = GridBagConstraints.LINE_START;
-            addField(form, c, "Barang *", product);
-            JPanel balances = new JPanel(new java.awt.GridLayout(1, 3, UiSpacing.MD, 0));
-            balances.setOpaque(false);
-            balances.add(balanceField("Stok di aplikasi", systemStock));
-            balances.add(balanceField("Stok fisik *", physicalStock));
-            balances.add(balanceField("Selisih", difference));
-            addField(form, c, "", balances);
-            addField(form, c, "Alasan *", reason);
+            JLabel title = new JLabel("Penyesuaian Stok");
+            title.setFont(UiTypography.SECTION_TITLE.deriveFont((float) UIScale.scale(16)));
+            form.add(title, c);
+            c.gridy++;
+            JLabel subtitle = new JLabel("Samakan stok di aplikasi dengan hitungan fisik di rak");
+            subtitle.setFont(UiTypography.SMALL);
+            subtitle.setForeground(UiColors.TEXT_SECONDARY);
+            form.add(subtitle, c);
+            addField(form, c, "Barang *", ValidationField.wrap(product));
+            JPanel tiles = new JPanel(new GridLayout(1, 3, UIScale.scale(UiSpacing.XS), 0));
+            tiles.setOpaque(false);
+            var systemTile = new RoundedPanel(UiColors.READ_ONLY, UiSpacing.INPUT_RADIUS);
+            tiles.add(stockTile(systemTile, "Stok Sistem", systemStock));
+            var physicalTile = new RoundedPanel(UiColors.BG_SURFACE, UiSpacing.INPUT_RADIUS);
+            physicalTile.setOutline(UiColors.PRIMARY);
+            physicalStock.setFont(UiTypography.SECTION_TITLE);
+            tiles.add(stockTile(physicalTile, "Stok Fisik (Rak)", ValidationField.wrap(physicalStock)));
+            tiles.add(stockTile(differenceTile, "Selisih", difference));
+            c.gridy++;
+            form.add(tiles, c);
+            addField(form, c, "Alasan Penyesuaian", ValidationField.wrap(reason));
             error.setForeground(UiColors.DANGER);
             addField(form, c, "", error);
+            c.gridy++;
+            c.weighty = 1;
+            form.add(javax.swing.Box.createVerticalGlue(), c);
             PillButton.style(save, "primary");
-            JButton cancel = new JButton("Batal"); cancel.addActionListener(event -> dispose());
+            JButton cancel = new JButton("Batal"); cancel.addActionListener(event -> ScrimDialog.close(this));
             save.addActionListener(event -> submit());
-            JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0));
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UIScale.scale(UiSpacing.SM), UIScale.scale(UiSpacing.MD)));
             actions.setOpaque(false); actions.add(cancel); actions.add(save);
-            JPanel content = new JPanel(new BorderLayout()); content.setBackground(UiColors.BG_SURFACE);
+            RoundedPanel content = new RoundedPanel(UiColors.BG_SURFACE, UiMetrics.DIALOG_RADIUS);
+            content.setShadow(false);
+            content.setLayout(new BorderLayout());
             content.add(form, BorderLayout.CENTER); content.add(actions, BorderLayout.SOUTH);
-            setContentPane(content);
-            form.setPreferredSize(new Dimension(com.formdev.flatlaf.util.UIScale.scale(UiSpacing.STOCK_DIALOG_WIDTH),
-                    form.getPreferredSize().height));
+            setContentPane(content); setPreferredSize(new Dimension(UIScale.scale(UiSpacing.STOCK_DIALOG_WIDTH), UIScale.scale(UiSpacing.STOCK_DIALOG_HEIGHT)));
             getRootPane().setDefaultButton(save);
-            getRootPane().registerKeyboardAction(event -> dispose(), javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+            getRootPane().registerKeyboardAction(event -> ScrimDialog.close(this), javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
             pack(); setLocationRelativeTo(StockAdjustmentPanel.this);
+            SwingUtilities.invokeLater(product::requestFocusInWindow);
         }
 
-        private JPanel balanceField(String caption, JComponent value) {
-            JPanel field = new JPanel(new BorderLayout(0, UiSpacing.XS));
-            field.setOpaque(false);
-            JLabel label = new JLabel(caption);
+        private JPanel stockTile(RoundedPanel panel, String caption, JComponent value) {
+            panel.setShadow(false);
+            int padding = UIScale.scale(UiSpacing.XS);
+            panel.setBorder(BorderFactory.createEmptyBorder(padding, padding, padding, padding));
+            panel.setLayout(new BorderLayout(0, padding));
+            JLabel label = new JLabel(caption, SwingConstants.CENTER);
             label.setFont(UiTypography.SMALL);
-            label.setForeground(UiColors.TEXT_SECONDARY);
             label.setLabelFor(value);
-            field.add(label, BorderLayout.NORTH);
-            field.add(value, BorderLayout.CENTER);
-            return field;
+            value.setFont(UiTypography.SECTION_TITLE);
+            panel.add(label, BorderLayout.NORTH);
+            panel.add(value, BorderLayout.CENTER);
+            return panel;
+        }
+
+        @Override public void dispose() {
+            if (differenceMotion != null) differenceMotion.cancel();
+            super.dispose();
         }
 
         private void addField(JPanel form, GridBagConstraints c, String label, Component field) {
             if (!label.isBlank()) {
                 JLabel title = new JLabel(label); title.setFont(UiTypography.BODY);
-                title.setLabelFor(field);
                 c.gridy++; c.insets = new Insets(UiSpacing.XS, 0, UiSpacing.XS, 0); form.add(title, c);
             }
             c.gridy++; c.insets = new Insets(0, 0, UiSpacing.SM, 0);
-            if (!(field instanceof JPanel) && !(field instanceof JLabel)) {
-                field.setPreferredSize(new Dimension(0, com.formdev.flatlaf.util.UIScale.scale(UiSpacing.INPUT_HEIGHT)));
-            }
+            if (field instanceof JComponent component) component.setPreferredSize(new Dimension(0, UIScale.scale(UiSpacing.INPUT_HEIGHT)));
             form.add(field, c);
         }
 
@@ -269,13 +313,31 @@ public class StockAdjustmentPanel extends BasePagePanel {
             systemStock.setText(selected == null ? "—" : selected.stok() + " " + selected.satuan());
             physicalStock.setValue(selected == null ? 0 : selected.stok());
             physicalStock.setEnabled(selected != null && !saving);
+            ValidationField.clear(product);
             updateDifference();
         }
 
         private void updateDifference() {
-            int delta = (Integer) physicalStock.getValue() - (selected == null ? 0 : selected.stok());
-            difference.setText(selected == null ? "—" : (delta > 0 ? "+" : "") + delta + " " + selected.satuan());
-            difference.setForeground(delta > 0 ? UiColors.SUCCESS : delta < 0 ? UiColors.DANGER : UiColors.TEXT_SECONDARY);
+            Integer physical = enteredStock();
+            if (physical == null || selected == null) {
+                difference.setText("—");
+                return;
+            }
+            ValidationField.clear(physicalStock);
+            int delta = physical - selected.stok();
+            String units = " " + selected.satuan();
+            difference.setText((delta > 0 ? "+" : delta < 0 ? "−" : "") + Math.abs(delta) + units);
+            difference.setForeground(delta == 0 ? UiColors.TEXT_SECONDARY : UiColors.LOW_STOCK);
+            if (hasDifference != (delta != 0)) {
+                hasDifference = delta != 0;
+                if (differenceMotion != null) differenceMotion.cancel();
+                double from = differenceProgress;
+                double to = hasDifference ? 1 : 0;
+                differenceMotion = AnimationManager.play(150, Easing.EASE_OUT, value -> {
+                    differenceProgress = Tween.lerp(from, to, value);
+                    differenceTile.setSurface(Tween.color(differenceColors, differenceProgress));
+                }, () -> { });
+            }
             if (delta == 0 && selected != null) {
                 error.setForeground(UiColors.TEXT_SECONDARY);
                 error.setText("Stok sama. Penyesuaian tetap dicatat sebagai hasil pemeriksaan.");
@@ -285,21 +347,41 @@ public class StockAdjustmentPanel extends BasePagePanel {
             }
         }
 
+        private Integer enteredStock() {
+            try {
+                String text = ((JSpinner.DefaultEditor) physicalStock.getEditor()).getTextField().getText().strip();
+                int value = Integer.parseInt(text);
+                return value < 0 ? null : value;
+            } catch (NumberFormatException invalid) {
+                return null;
+            }
+        }
+
         private void submit() {
-            if (saving) return;
-            if (selected == null) { error.setText("Pilih barang terlebih dahulu."); product.requestFocusInWindow(); return; }
+            if (saving || ScrimDialog.isClosing(this)) return;
+            if (selected == null) { error.setText("Pilih barang terlebih dahulu."); ValidationField.reject(product); product.requestFocusInWindow(); return; }
             String reasonText = String.valueOf(reason.getEditor().getItem()).trim();
-            if (reasonText.isBlank()) { error.setText("Alasan penyesuaian wajib diisi."); reason.requestFocusInWindow(); return; }
-            int next = (Integer) physicalStock.getValue();
+            if (reasonText.isBlank()) { error.setText("Alasan penyesuaian wajib diisi."); ValidationField.reject(reason); reason.requestFocusInWindow(); return; }
+            Integer next = enteredStock();
+            if (next == null) {
+                error.setText("Stok fisik harus berupa bilangan bulat nol atau lebih.");
+                ValidationField.reject(physicalStock);
+                physicalStock.requestFocusInWindow();
+                return;
+            }
             String detail = selected.namaBarang() + ": " + selected.stok() + " → " + next + " " + selected.satuan()
                     + ". Alasan: " + reasonText;
             if (!ConfirmDialog.confirm(this, "Simpan penyesuaian?", detail, "Simpan", false)) return;
-            saving = true; save.setEnabled(false); save.setText("Menyimpan…"); product.setEnabled(false); physicalStock.setEnabled(false); reason.setEnabled(false);
+            saving = true; PillButton.saving(save, "Menyimpan…"); product.setEnabled(false); physicalStock.setEnabled(false); reason.setEnabled(false);
             new SwingTask<>(() -> stockApi.createAdjustment(new StockAdjustmentCreateRequest(selected.id(), next, reasonText)), result -> {
-                dispose(); AppEventBus.publish(AppEventBus.Kind.STOCK);
-                Toast.show(StockAdjustmentPanel.this.getRootPane().getLayeredPane(), "Penyesuaian stok berhasil disimpan.", Toast.Type.SUCCESS);
+                PillButton.complete(save, "Disimpan");
+                AppEventBus.publish(AppEventBus.Kind.STOCK);
+                javax.swing.Timer close = new javax.swing.Timer(1200, event -> ScrimDialog.close(this));
+                close.setRepeats(false);
+                close.start();
+                Toast.show(StockAdjustmentPanel.this.getRootPane().getLayeredPane(), "Stok fisik & catatan aplikasi kini sinkron (" + result.stokFisik() + " " + selected.satuan() + ")!", Toast.Type.SUCCESS);
             }, throwable -> {
-                saving = false; save.setEnabled(true); save.setText("Simpan"); product.setEnabled(true); reason.setEnabled(true);
+                saving = false; PillButton.style(save, "primary"); save.setEnabled(true); save.setText("Simpan"); product.setEnabled(true); reason.setEnabled(true); physicalStock.setEnabled(true);
                 error.setText(throwable instanceof ApiException apiError ? apiError.getMessage() : "Penyesuaian gagal disimpan. Periksa koneksi lalu coba lagi.");
             }, () -> { }).execute();
         }

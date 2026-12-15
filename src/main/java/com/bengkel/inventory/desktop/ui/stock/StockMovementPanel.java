@@ -8,6 +8,12 @@ import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
+import com.bengkel.inventory.desktop.ui.component.DateRangeDialog;
+import com.bengkel.inventory.desktop.ui.component.Toast;
+import com.formdev.flatlaf.util.UIScale;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.CategoryDto;
@@ -25,8 +31,6 @@ import com.bengkel.inventory.desktop.ui.component.PaginationBar;
 import com.bengkel.inventory.desktop.ui.component.ProductComboBox;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.SwingTask;
-import com.github.lgooddatepicker.components.DatePicker;
-import com.github.lgooddatepicker.components.DatePickerSettings;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -50,16 +54,19 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 
 public class StockMovementPanel extends BasePagePanel {
-    private static final String[] COLUMNS = {"Tanggal", "Kode", "Nama Barang", "Jenis", "No. Transaksi / Sumber", "Masuk", "Keluar", "Stok Sebelum", "Stok Sesudah", "Oleh"};
+    private static final String[] COLUMNS = {"Tanggal", "Kode", "Nama Barang", "Jenis", "No. Transaksi", "Masuk", "Keluar", "Perubahan", "Oleh"};
     private final StockApi stockApi;
     private final ProductApi productApi;
     private final CategoryApi categoryApi;
     private final MovementTableModel model = new MovementTableModel();
-    private final JTable table = new JTable(model);
+    private final JTable table = new MotionTable(model);
     private final PaginationBar pagination = new PaginationBar();
-    private final DatePicker startDate = datePicker();
-    private final DatePicker endDate = datePicker();
-    private final ProductComboBox productFilter = new ProductComboBox();
+    private final JButton period = new JButton();
+    private final JButton export = new JButton("Ekspor CSV");
+    private DateRangeDialog.Range range = new DateRangeDialog.Range(null, null);
+    private final LinkedHashMap<SourceKey, String> sourceCache = new LinkedHashMap<>();
+    private SwingTask<Map<SourceKey, String>> sourceTask;
+    private final ProductComboBox productFilter = new ProductComboBox("Semua barang");
     private final JComboBox<CategoryOption> categoryFilter = new JComboBox<>();
     private final JComboBox<TypeOption> typeFilter = new JComboBox<>(new TypeOption[]{
         new TypeOption("Semua jenis", null), new TypeOption("Pembelian", "PURCHASE_IN"),
@@ -79,6 +86,10 @@ public class StockMovementPanel extends BasePagePanel {
         super("Mutasi Stok", "Riwayat keluar-masuk setiap barang.");
         this.stockApi = stockApi; this.productApi = productApi; this.categoryApi = categoryApi;
         buildPage();
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
+                    && !isShowing() && sourceTask != null) sourceTask.cancel(true);
+        });
     }
 
     public void showProduct(ProductDto product) {
@@ -108,6 +119,7 @@ public class StockMovementPanel extends BasePagePanel {
     @Override public boolean onDataChanged(AppEventBus.DataChanged event) {
         boolean affected = super.onDataChanged(event);
         if (event.jenis() == AppEventBus.Kind.PRODUCT || event.jenis() == AppEventBus.Kind.CATEGORY) filtersLoaded = false;
+        if (event.jenis() == AppEventBus.Kind.STOCK) sourceCache.clear();
         return affected;
     }
 
@@ -115,19 +127,33 @@ public class StockMovementPanel extends BasePagePanel {
         categoryFilter.setRenderer(new NamedItemRenderer<>(CategoryOption::name, "Semua kategori"));
         typeFilter.setRenderer(new NamedItemRenderer<>(TypeOption::label, "Semua jenis"));
         categoryFilter.addItem(new CategoryOption(null, "Semua kategori"));
-        categoryFilter.setPreferredSize(new Dimension(UiSpacing.STOCK_CATEGORY_FILTER_WIDTH, UiSpacing.INPUT_HEIGHT));
-        productFilter.setPreferredSize(new Dimension(UiSpacing.STOCK_PRODUCT_FILTER_WIDTH, UiSpacing.INPUT_HEIGHT));
+        categoryFilter.setPreferredSize(new Dimension(UIScale.scale(UiSpacing.STOCK_CATEGORY_FILTER_WIDTH), UIScale.scale(UiSpacing.INPUT_HEIGHT)));
+        productFilter.setPreferredSize(new Dimension(UIScale.scale(UiSpacing.STOCK_PRODUCT_FILTER_WIDTH), UIScale.scale(UiSpacing.INPUT_HEIGHT)));
         JPanel filters = new JPanel(new WrappingFlowLayout()); filters.setOpaque(false);
-        filters.add(new JLabel("Periode")); filters.add(startDate); filters.add(new JLabel("–")); filters.add(endDate);
+        PillButton.style(period, "secondary");
+        period.setIcon(PillButton.outlineIcon("calendar.svg", UiColors.PRIMARY));
+        updatePeriod();
+        period.addActionListener(event -> {
+            DateRangeDialog.Range next = DateRangeDialog.choose(this, range, true);
+            if (next != null) {
+                range = next;
+                updatePeriod();
+            }
+        });
+        filters.add(period);
         filters.add(productFilter); filters.add(categoryFilter); filters.add(typeFilter);
         JButton apply = new JButton("Tampilkan"); apply.addActionListener(event -> load(0)); filters.add(apply);
-        JButton export = new JButton("Ekspor CSV"); export.addActionListener(event -> exportCsv()); filters.add(export);
+        export.addActionListener(event -> exportCsv()); filters.add(export);
         setFilter(filters);
 
         table.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); table.setFillsViewportHeight(true);
         TableStyle.apply(table);
         table.setFont(UiTypography.BODY); table.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         table.getTableHeader().setReorderingAllowed(false);
+        int[] widths = {146, 70, 126, 105, 151, 58, 58, 82, 82};
+        for (int index = 0; index < widths.length; index++) {
+            table.getColumnModel().getColumn(index).setPreferredWidth(UIScale.scale(widths[index]));
+        }
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
                 if (table.getTableHeader().columnAtPoint(event.getPoint()) == 0) {
@@ -136,8 +162,21 @@ public class StockMovementPanel extends BasePagePanel {
                 }
             }
         });
-        for (int column = 5; column <= 8; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
+        for (int column = 5; column <= 7; column++) TableStyle.align(table, column, SwingConstants.RIGHT);
         PillButton.style(apply, "primary");
+        table.getColumnModel().getColumn(3).setCellRenderer(new com.bengkel.inventory.desktop.ui.component.BadgeCellRenderer());
+        for (int column : new int[]{1, 2, 4, 7}) {
+            table.getColumnModel().getColumn(column).setCellRenderer(new TableStyle.CellRenderer() {
+                @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
+                                                                          boolean focused, int row, int viewColumn) {
+                    super.getTableCellRendererComponent(source, value, selected, focused, row, viewColumn);
+                    setFont(column == 1 || column == 4 && !"Penyesuaian".equals(typeLabel(model.rows.get(source.convertRowIndexToModel(row)).tipe()))
+                            ? UiTypography.CODE : UiTypography.BUTTON_SMALL);
+                    setToolTipText(TableStyle.tooltip(source, this, viewColumn));
+                    return this;
+                }
+            });
+        }
         table.getColumnModel().getColumn(5).setCellRenderer(new MovementQuantityRenderer(true));
         table.getColumnModel().getColumn(6).setCellRenderer(new MovementQuantityRenderer(false));
         JScrollPane scroll = new JScrollPane(table); scroll.setBorder(null);
@@ -166,13 +205,23 @@ public class StockMovementPanel extends BasePagePanel {
         }, this::showError, () -> { }).execute();
     }
 
+    private void updatePeriod() {
+        LocalDate from = range.from(), to = range.to();
+        String label = from == null && to == null ? "Semua tanggal"
+                : from == null ? "Sampai " + DateFormatter.display(to)
+                : to == null ? "Dari " + DateFormatter.display(from)
+                : DateFormatter.display(from) + " – " + DateFormatter.display(to);
+        period.setText("Periode: " + label);
+    }
+
     private void load(int requestedPage) {
+        if (sourceTask != null) sourceTask.cancel(true);
         page = requestedPage; int sequence = ++requestSequence;
         long token = loadingDelay.begin(() -> { if (sequence == requestSequence) ((CardLayout) states.getLayout()).show(states, "loading"); });
         ProductDto product = productFilter.getSelectedProduct();
         CategoryOption category = (CategoryOption) categoryFilter.getSelectedItem();
         TypeOption type = (TypeOption) typeFilter.getSelectedItem();
-        LocalDate from = startDate.getDate(), to = endDate.getDate(); int requestedSize = size;
+        LocalDate from = range.from(), to = range.to(); int requestedSize = size;
         new SwingTask<>(() -> stockApi.findMovements(product == null ? null : product.id(), category == null ? null : category.id(),
                 type == null ? null : type.value(), from == null ? null : from.toString(), to == null ? null : to.toString(),
                 requestedPage, requestedSize, sort), result -> {
@@ -184,7 +233,7 @@ public class StockMovementPanel extends BasePagePanel {
         ProductDto product = productFilter.getSelectedProduct();
         CategoryOption category = (CategoryOption) categoryFilter.getSelectedItem();
         TypeOption type = (TypeOption) typeFilter.getSelectedItem();
-        LocalDate from = startDate.getDate(), to = endDate.getDate();
+        LocalDate from = range.from(), to = range.to();
         if (from != null && to != null && to.isBefore(from)) {
             JOptionPane.showMessageDialog(this, "Tanggal akhir tidak boleh lebih awal dari tanggal mulai.",
                     "Periode tidak valid", JOptionPane.WARNING_MESSAGE);
@@ -198,22 +247,68 @@ public class StockMovementPanel extends BasePagePanel {
         if (!selected.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".csv"))
             selected = selected.resolveSibling(selected.getFileName() + ".csv");
         Path target = selected;
+        export.setEnabled(false);
         new SwingTask<>(() -> {
             String csv = stockApi.exportMovements(product == null ? null : product.id(),
                     category == null ? null : category.id(), type == null ? null : type.value(),
                     from == null ? null : from.toString(), to == null ? null : to.toString());
             Files.writeString(target, csv, StandardCharsets.UTF_8);
             return target;
-        }, saved -> JOptionPane.showMessageDialog(this, "CSV tersimpan: " + saved,
-                "Ekspor selesai", JOptionPane.INFORMATION_MESSAGE),
-                error -> showError(error), () -> { }).execute();
+        }, saved -> {
+            PillButton.complete(export, "CSV Diekspor", true);
+            Toast.show(getRootPane().getLayeredPane(), "File CSV tersimpan! Siap dibuka di Excel untuk rekap bulanan pemilik.", Toast.Type.SUCCESS);
+            javax.swing.Timer reset = new javax.swing.Timer(2000, event -> {
+                PillButton.style(export, "secondary");
+                export.setText("Ekspor CSV");
+                export.setEnabled(true);
+            });
+            reset.setRepeats(false);
+            reset.start();
+        }, error -> {
+            export.setEnabled(true);
+            Toast.show(getRootPane().getLayeredPane(), "Ekspor mutasi stok gagal.", Toast.Type.ERROR);
+        }, () -> { }).execute();
     }
 
     private void showResults(PageDto<StockMovementDto> result) {
-        model.setRows(result.content());
+        model.setRows(result.content(), sourceCache);
+        if (isShowing()) resolveSources(result.content(), requestSequence);
         ((CardLayout) states.getLayout()).show(states, result.content().isEmpty() ? "empty" : "table");
         pagination.setPage(result.page(), result.size(), result.totalElements(), result.totalPages());
         setFooter(result.totalElements() == 0 ? null : pagination);
+    }
+
+    private record SourceKey(String type, Long id) {
+        static SourceKey of(StockMovementDto row) { return new SourceKey(row.tipe(), row.sumberId()); }
+    }
+
+    private void resolveSources(List<StockMovementDto> rows, int sequence) {
+        var pending = new LinkedHashMap<SourceKey, StockMovementDto>();
+        for (StockMovementDto row : rows) {
+            SourceKey key = SourceKey.of(row);
+            if (row.sumberId() != null && !sourceCache.containsKey(key)) pending.putIfAbsent(key, row);
+        }
+        if (pending.isEmpty()) return;
+        sourceTask = new SwingTask<>(() -> {
+            Map<SourceKey, String> resolved = new LinkedHashMap<>();
+            for (var entry : pending.entrySet()) {
+                if (Thread.currentThread().isInterrupted()) break;
+                try {
+                    String source = stockApi.findMovementSource(entry.getValue());
+                    if (source != null && !source.isBlank()) resolved.put(entry.getKey(), source);
+                } catch (ApiException error) {
+                    if (error.status() != 404) break;
+                }
+            }
+            return resolved;
+        }, resolved -> {
+            if (sequence != requestSequence || !isShowing()) return;
+            sourceCache.putAll(resolved);
+            while (sourceCache.size() > 300) sourceCache.pollFirstEntry();
+            model.applySources(sourceCache);
+        }, error -> System.getLogger(getClass().getName()).log(System.Logger.Level.DEBUG,
+                "Referensi mutasi belum dapat dimuat"), () -> { });
+        sourceTask.execute();
     }
 
     private void showError(Throwable throwable) {
@@ -237,7 +332,6 @@ public class StockMovementPanel extends BasePagePanel {
         };
         return prefix + item.sumberId();
     }
-    private static DatePicker datePicker() { DatePickerSettings settings = new DatePickerSettings(); settings.setAllowKeyboardEditing(false); DatePicker picker = new DatePicker(settings); PillButton.styleCalendar(picker); return picker; }
     private record FilterData(List<ProductDto> products, List<CategoryDto> categories) { }
     private record CategoryOption(Long id, String name) { }
     private record TypeOption(String label, String value) { }
@@ -249,6 +343,7 @@ public class StockMovementPanel extends BasePagePanel {
                 boolean focused, int row, int column) {
             super.getTableCellRendererComponent(source, value, selected, focused, row, column);
             setHorizontalAlignment(SwingConstants.RIGHT);
+            setFont(UiTypography.BUTTON_SMALL);
             setForeground(selected ? source.getSelectionForeground() : incoming ? UiColors.SUCCESS : UiColors.DANGER);
             if (value instanceof Integer amount && amount != 0) setText((incoming ? "+" : "−") + amount);
             else setText("");
@@ -258,19 +353,29 @@ public class StockMovementPanel extends BasePagePanel {
 
     private static final class MovementTableModel extends AbstractTableModel {
         private List<StockMovementDto> rows = List.of();
+        private Map<SourceKey, String> sources = Map.of();
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return COLUMNS.length; }
         @Override public String getColumnName(int column) { return COLUMNS[column]; }
         @Override public Object getValueAt(int row, int column) {
             StockMovementDto item = rows.get(row);
             return switch (column) {
-                case 0 -> DateFormatter.format(item.tanggal()); case 1 -> item.kodeBarang(); case 2 -> item.namaBarang();
-                case 3 -> typeLabel(item.tipe()); case 4 -> sourceLabel(item);
-                case 5 -> item.masuk(); case 6 -> item.keluar(); case 7 -> item.stokSebelum();
-                case 8 -> item.stokSesudah(); case 9 -> item.username(); default -> "";
+                case 0 -> DateFormatter.display(item.tanggal()); case 1 -> item.kodeBarang(); case 2 -> item.namaBarang();
+                case 3 -> typeLabel(item.tipe()); case 4 -> sources.getOrDefault(SourceKey.of(item), sourceLabel(item));
+                case 5 -> item.masuk(); case 6 -> item.keluar(); case 7 -> item.stokSebelum() + " → " + item.stokSesudah();
+                case 8 -> item.username(); default -> "";
             };
         }
         @Override public Class<?> getColumnClass(int column) { return column == 5 || column == 6 ? Integer.class : String.class; }
-        void setRows(List<StockMovementDto> rows) { this.rows = List.copyOf(rows); fireTableDataChanged(); }
+        void setRows(List<StockMovementDto> rows, Map<SourceKey, String> sources) {
+            this.rows = List.copyOf(rows);
+            this.sources = Map.copyOf(sources);
+            fireTableDataChanged();
+        }
+
+        void applySources(Map<SourceKey, String> sources) {
+            this.sources = Map.copyOf(sources);
+            if (!rows.isEmpty()) fireTableRowsUpdated(0, rows.size() - 1);
+        }
     }
 }

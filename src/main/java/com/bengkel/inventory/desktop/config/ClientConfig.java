@@ -10,7 +10,11 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Properties;
 
-public record ClientConfig(URI baseUri, Duration connectTimeout, Duration requestTimeout, Duration reportTimeout) {
+public record ClientConfig(URI baseUri, Duration connectTimeout, Duration requestTimeout, Duration reportTimeout, boolean animationEnabled) {
+
+    public ClientConfig(URI baseUri, Duration connectTimeout, Duration requestTimeout, Duration reportTimeout) {
+        this(baseUri, connectTimeout, requestTimeout, reportTimeout, true);
+    }
 
     public ClientConfig {
         if (baseUri == null || baseUri.getHost() == null
@@ -49,7 +53,8 @@ public record ClientConfig(URI baseUri, Duration connectTimeout, Duration reques
                 URI.create(required(properties, "api.base-url")),
                 seconds(properties, "api.connect-timeout-seconds"),
                 seconds(properties, "api.request-timeout-seconds"),
-                seconds(properties, "api.report-timeout-seconds"));
+                seconds(properties, "api.report-timeout-seconds"),
+                Boolean.parseBoolean(properties.getProperty("ui.animation", "true")));
     }
 
     public void save() throws IOException {
@@ -58,6 +63,7 @@ public record ClientConfig(URI baseUri, Duration connectTimeout, Duration reques
         properties.setProperty("api.connect-timeout-seconds", Long.toString(connectTimeout.toSeconds()));
         properties.setProperty("api.request-timeout-seconds", Long.toString(requestTimeout.toSeconds()));
         properties.setProperty("api.report-timeout-seconds", Long.toString(reportTimeout.toSeconds()));
+        properties.setProperty("ui.animation", Boolean.toString(animationEnabled));
         var output = new ByteArrayOutputStream();
         properties.store(output, "Inventaris Bengkel client settings");
         LocalFiles.write(dataDirectory().resolve("client.properties"), output.toByteArray());

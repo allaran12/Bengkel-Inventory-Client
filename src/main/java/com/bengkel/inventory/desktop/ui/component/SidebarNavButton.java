@@ -6,24 +6,27 @@ import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import com.formdev.flatlaf.util.UIScale;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.event.FocusEvent;
+import com.bengkel.inventory.desktop.ui.motion.FocusRing;
 import javax.swing.BorderFactory;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
-import javax.swing.Timer;
+import com.bengkel.inventory.desktop.ui.motion.Animation;
+import com.bengkel.inventory.desktop.ui.motion.AnimationManager;
+import com.bengkel.inventory.desktop.ui.motion.Easing;
+import com.bengkel.inventory.desktop.ui.motion.Tween;
 
 public final class SidebarNavButton extends JToggleButton {
-    private final Timer transition = new Timer(UiMetrics.ANIMATION_TICK, event -> updateHover());
-    private float hover;
-    private float start;
-    private float target;
-    private long startedAt;
-    private boolean keyboardFocus;
+    private static final Color[] HOVER_COLORS = Tween.palette(UiColors.SIDEBAR_BG, UiColors.SIDEBAR_HOVER);
+    private Animation transition;
+    private double hover;
+    private double target;
+    private final FocusRing focus = new FocusRing(this, UiColors.ON_PRIMARY, UiSpacing.SIDEBAR_ITEM_RADIUS, true);
 
     public SidebarNavButton(String label, String resource) {
         super(label);
@@ -37,10 +40,8 @@ public final class SidebarNavButton extends JToggleButton {
         int padding = UIScale.scale(UiSpacing.SM);
         setBorder(BorderFactory.createEmptyBorder(0, padding, 0, padding));
         setIconTextGap(padding);
-        setIcon(new FlatSVGIcon(resource, UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
-                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.SIDEBAR_TEXT)));
-        setSelectedIcon(new FlatSVGIcon(resource, UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
-                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> UiColors.ON_PRIMARY)));
+        setIcon(navIcon(resource, UiColors.SIDEBAR_TEXT));
+        setSelectedIcon(navIcon(resource, UiColors.ON_PRIMARY));
         int height = UIScale.scale(UiSpacing.NAVIGATION_ITEM_HEIGHT);
         setPreferredSize(new Dimension(super.getPreferredSize().width, height));
         setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
@@ -54,54 +55,36 @@ public final class SidebarNavButton extends JToggleButton {
         float requested = getModel().isRollover() ? 1 : 0;
         if (requested == target) return;
         target = requested;
-        start = hover;
-        startedAt = System.nanoTime();
-        transition.restart();
-    }
-
-    private void updateHover() {
-        float progress = Math.min(1, (System.nanoTime() - startedAt) / (UiMetrics.HOVER_MILLIS * 1_000_000f));
-        hover = start + (target - start) * progress;
-        repaint();
-        if (progress >= 1) transition.stop();
-    }
-
-    @Override protected void processFocusEvent(FocusEvent event) {
-        if (event.getID() == FocusEvent.FOCUS_GAINED) keyboardFocus = event.getCause() != FocusEvent.Cause.MOUSE_EVENT;
-        super.processFocusEvent(event);
-        repaint();
+        if (transition != null) transition.cancel();
+        double start = hover;
+        transition = AnimationManager.play(UiMetrics.HOVER_MILLIS, Easing.EASE_OUT, progress -> {
+            hover = Tween.lerp(start, requested, progress);
+            repaint();
+        }, () -> { });
     }
 
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D copy = (Graphics2D) graphics.create();
         copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int inset = UIScale.scale(UiMetrics.FOCUS_WIDTH);
-        int arc = UIScale.scale(UiMetrics.FORM_RADIUS * 2);
         int height = getHeight() - 2 * inset;
-        if (isSelected() || hover > 0) {
-            copy.setColor(isSelected() ? UiColors.SIDEBAR_ACTIVE
-                    : UiColors.mix(UiColors.SIDEBAR_BG, UiColors.SIDEBAR_HOVER, hover));
+        int arc = UIScale.scale(UiSpacing.SIDEBAR_ITEM_RADIUS);
+        if (!isSelected() && hover > 0) {
+            copy.setColor(Tween.color(HOVER_COLORS, hover));
             copy.fillRoundRect(inset, inset, getWidth() - 2 * inset, height, arc, arc);
-        }
-        if (isSelected()) {
-            int marker = UIScale.scale(UiSpacing.SIDEBAR_ACTIVE_INDICATOR_WIDTH);
-            copy.setColor(UiColors.ON_PRIMARY);
-            copy.fillRoundRect(inset, UIScale.scale(UiSpacing.SM), marker,
-                    getHeight() - 2 * UIScale.scale(UiSpacing.SM), marker, marker);
-        }
-        if (hasFocus() && keyboardFocus) {
-            copy.setColor(UiColors.SIDEBAR_TEXT);
-            copy.setStroke(new java.awt.BasicStroke(inset));
-            copy.drawRoundRect(inset / 2, inset / 2, getWidth() - inset - 1,
-                    getHeight() - inset - 1, arc, arc);
         }
         copy.dispose();
         super.paintComponent(graphics);
+        focus.paint(graphics);
     }
 
     @Override public void removeNotify() {
-        transition.stop();
+        if (transition != null) transition.cancel();
         super.removeNotify();
     }
 
+    private static FlatSVGIcon navIcon(String resource, Color foreground) {
+        return new FlatSVGIcon(resource, UiSpacing.SIDEBAR_ICON_SIZE, UiSpacing.SIDEBAR_ICON_SIZE)
+                .setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> foreground));
+    }
 }

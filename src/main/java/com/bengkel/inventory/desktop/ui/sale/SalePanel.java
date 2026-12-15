@@ -6,7 +6,16 @@ import com.bengkel.inventory.desktop.api.SaleApi;
 import com.bengkel.inventory.desktop.config.UiColors;
 import com.bengkel.inventory.desktop.config.UiSpacing;
 import com.bengkel.inventory.desktop.ui.component.PillButton;
+import com.bengkel.inventory.desktop.ui.component.Badge;
+import com.bengkel.inventory.desktop.ui.component.StockChip;
+import com.bengkel.inventory.desktop.ui.component.FormStack;
+import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
+import com.bengkel.inventory.desktop.ui.component.ValidationField;
+import com.bengkel.inventory.desktop.ui.component.TransactionLayout;
+import com.bengkel.inventory.desktop.ui.component.ScrimDialog;
+import com.bengkel.inventory.desktop.ui.component.DateRangeDialog;
 import com.bengkel.inventory.desktop.ui.component.TableStyle;
+import com.bengkel.inventory.desktop.ui.component.MotionTable;
 import com.bengkel.inventory.desktop.ui.component.WrappingFlowLayout;
 import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
@@ -18,7 +27,6 @@ import com.bengkel.inventory.desktop.dto.SaleDto;
 import com.bengkel.inventory.desktop.dto.SaleItemRequest;
 import com.bengkel.inventory.desktop.event.AppEventBus;
 import com.bengkel.inventory.desktop.ui.component.BasePagePanel;
-import com.bengkel.inventory.desktop.ui.component.Badge;
 import com.bengkel.inventory.desktop.ui.component.ConfirmDialog;
 import com.bengkel.inventory.desktop.ui.component.EmptyStatePanel;
 import com.bengkel.inventory.desktop.ui.component.ErrorStatePanel;
@@ -27,7 +35,6 @@ import com.bengkel.inventory.desktop.ui.component.LoadingOverlay;
 import com.bengkel.inventory.desktop.ui.component.MoneyField;
 import com.bengkel.inventory.desktop.ui.component.PaginationBar;
 import com.bengkel.inventory.desktop.ui.component.ProductComboBox;
-import com.bengkel.inventory.desktop.ui.component.RoundedPanel;
 import com.bengkel.inventory.desktop.ui.component.Toast;
 import com.bengkel.inventory.desktop.util.DateFormatter;
 import com.bengkel.inventory.desktop.util.MoneyFormatter;
@@ -51,6 +58,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.swing.AbstractCellEditor;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -73,31 +81,30 @@ public final class SalePanel extends BasePagePanel {
     private static final String[] COLUMNS = {"No. Transaksi", "Tanggal", "Jumlah Barang", "Total", "Keuntungan", "Status", "Aksi"};
     private static final String[] SORT_FIELDS = {"nomorTransaksi", "tanggal", null, "total", "totalKeuntungan", null, null};
     private final SaleApi saleApi;
+    private final boolean admin;
     private final ProductApi productApi;
     private final JPanel pages = new JPanel(new CardLayout());
     private final JPanel states = new JPanel(new CardLayout());
     private final JComponent emptyState = new EmptyStatePanel("Penjualan belum ditemukan",
             "Transaksi penjualan yang tersimpan akan tampil di sini.", "Penjualan Baru", this::openNewSale);
     private final SaleTableModel tableModel = new SaleTableModel();
-    private final JTable table = new JTable(tableModel);
+    private final JTable table = new MotionTable(tableModel);
     private final PaginationBar pagination = new PaginationBar();
     private final JTextField keyword = new JTextField(18);
     private final DatePicker startFilter = datePicker();
     private final DatePicker endFilter = datePicker();
     private final DatePicker saleDate = datePicker();
     private final ProductComboBox product = new ProductComboBox();
-    private final JLabel stockAvailable = new JLabel("Stok tersedia: —");
     private final JTextField quantity = new JTextField("1", 7);
     private final MoneyField salePrice = new MoneyField();
     private final JLabel entryError = new JLabel(" ");
     private final JLabel statusMessage = new JLabel(" ");
     private final JLabel totalLabel = new JLabel(MoneyFormatter.format(BigDecimal.ZERO));
-    private final JLabel costLabel = new JLabel(MoneyFormatter.format(BigDecimal.ZERO));
     private final JLabel profitLabel = new JLabel(MoneyFormatter.format(BigDecimal.ZERO));
     private final SaleItemsModel itemsModel = new SaleItemsModel();
     private final JTable itemsTable = new JTable(itemsModel);
     private final JButton saveButton = new JButton("Simpan Penjualan");
-    private final JButton addItemButton = new JButton("Tambah ke Daftar");
+    private final JButton addItemButton = new JButton("+ Tambah ke Daftar");
     private final JButton cancelButton = new JButton("Batal");
     private final JButton createButton = new JButton("Penjualan Baru");
     private final LoadingDelay loadingDelay = new LoadingDelay(300);
@@ -109,6 +116,12 @@ public final class SalePanel extends BasePagePanel {
     private boolean ascending;
     private int requestSequence;
     private int formVersion;
+    private static final String AUTO_NUMBER = "Dibuat otomatis setelah disimpan";
+    private final JLabel transactionNumber = new JLabel(AUTO_NUMBER);
+    private final StockChip stockChip = new StockChip();
+    private JPanel transactionFooter;
+    private boolean savedFeedback;
+    private javax.swing.Timer savedTimer;
     private boolean saving;
     private boolean formOpen;
     private boolean draftActive;
@@ -118,7 +131,12 @@ public final class SalePanel extends BasePagePanel {
     private Long pendingProductId;
 
     public SalePanel(SaleApi saleApi, ProductApi productApi) {
+        this(saleApi, productApi, true);
+    }
+
+    public SalePanel(SaleApi saleApi, ProductApi productApi, boolean admin) {
         super("Penjualan", "Catat penjualan dan pantau barang keluar.");
+        this.admin = admin;
         this.saleApi = saleApi;
         this.productApi = productApi;
         buildList();
@@ -159,7 +177,8 @@ public final class SalePanel extends BasePagePanel {
         table.getTableHeader().setReorderingAllowed(false);
         table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {
-                int column = table.getTableHeader().columnAtPoint(event.getPoint());
+                int viewColumn = table.getTableHeader().columnAtPoint(event.getPoint());
+                int column = viewColumn < 0 ? -1 : table.convertColumnIndexToModel(viewColumn);
                 if (column >= 0 && SORT_FIELDS[column] != null) {
                     String field = SORT_FIELDS[column];
                     ascending = field.equals(sortField) ? !ascending : true;
@@ -186,6 +205,7 @@ public final class SalePanel extends BasePagePanel {
         table.getColumnModel().getColumn(4).setPreferredWidth(UIScale.scale(150));
         table.getColumnModel().getColumn(5).setPreferredWidth(UIScale.scale(100));
         table.getColumnModel().getColumn(6).setPreferredWidth(UIScale.scale(90));
+        if (!admin) table.removeColumn(table.getColumnModel().getColumn(4));
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(null);
         states.add(new LoadingOverlay("Memuat penjualan…"), "loading");
@@ -202,13 +222,16 @@ public final class SalePanel extends BasePagePanel {
         saleDate.setDate(LocalDate.now());
         product.setMaximumRowCount(12);
         product.getAccessibleContext().setAccessibleName("Cari barang berdasarkan kode atau nama");
-        product.addActionListener(event -> updateSelectedProduct());
+        product.addPropertyChangeListener("resolvedProduct", event -> updateSelectedProduct());
         quantity.addActionListener(event -> addSelectedProduct());
-        salePrice.setEnabled(false);
-        salePrice.textField().setEnabled(false);
-        salePrice.textField().setEditable(false);
+        salePrice.textField().setEditable(admin);
+        if (!admin) salePrice.textField().setBackground(UiColors.READ_ONLY);
         PillButton.style(addItemButton, "soft");
         addItemButton.addActionListener(event -> addSelectedProduct());
+        ValidationField.clearOnEdit(quantity, quantity);
+        ValidationField.clearOnEdit(salePrice.textField(), salePrice);
+        product.addPropertyChangeListener("resolvedProduct", event -> ValidationField.clear(product));
+        saleDate.addDateChangeListener(event -> ValidationField.clear(saleDate));
         PillButton.style(saveButton, "primary");
         saveButton.addActionListener(event -> saveSale());
         cancelButton.addActionListener(event -> closeForm());
@@ -218,13 +241,15 @@ public final class SalePanel extends BasePagePanel {
         itemsTable.setFont(UiTypography.BODY);
         itemsTable.getTableHeader().setFont(UiTypography.TABLE_HEADER);
         itemsTable.getTableHeader().setReorderingAllowed(false);
-        itemsTable.getColumnModel().getColumn(3).setCellEditor(new DefaultCellEditor(new JTextField()));
         itemsTable.getColumnModel().getColumn(4).setCellEditor(new DefaultCellEditor(new JTextField()));
+        itemsTable.getColumnModel().getColumn(5).setCellEditor(new DefaultCellEditor(new JTextField()));
         for (int column = 3; column <= 6; column++) TableStyle.align(itemsTable, column, SwingConstants.RIGHT);
         itemsTable.getColumnModel().getColumn(6).setCellRenderer(moneyRenderer());
         itemsTable.getColumnModel().getColumn(7).setCellEditor(new RemoveItemEditor());
         for (int column = 0; column < 7; column++) itemsTable.getColumnModel().getColumn(column).setCellRenderer(new SaleItemRenderer(column));
-        itemsTable.getColumnModel().getColumn(7).setCellRenderer(new TableStyle.ActionCell("Hapus", "danger-link"));
+        itemsTable.getColumnModel().getColumn(7).setCellRenderer(new TableStyle.ActionCell("Hapus"));
+        itemsTable.removeColumn(itemsTable.getColumnModel().getColumn(3));
+        itemsTable.removeColumn(itemsTable.getColumnModel().getColumn(0));
     }
 
     private JComponent buildSaleForm() {
@@ -233,96 +258,91 @@ public final class SalePanel extends BasePagePanel {
         JPanel heading = new JPanel(new BorderLayout()); heading.setOpaque(false);
         JLabel title = new JLabel("Penjualan Baru"); title.setFont(UiTypography.SECTION_TITLE); title.setForeground(UiColors.TEXT_PRIMARY);
         JButton back = new JButton("Kembali ke daftar"); back.addActionListener(event -> closeForm());
-        JPanel headingText = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.SM), 0));
-        headingText.setOpaque(false);
-        headingText.add(title);
-        headingText.add(new Badge("F2", UiColors.PRIMARY_SOFT, UiColors.PRIMARY));
-        heading.add(headingText, BorderLayout.WEST); heading.add(back, BorderLayout.EAST); form.add(heading, BorderLayout.NORTH);
+        JPanel formTitle = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(UiSpacing.SM), 0));
+        formTitle.setOpaque(false);
+        formTitle.add(title);
+        formTitle.add(new Badge("Shortcut F2", UiColors.INFO_BG, UiColors.INFO));
+        heading.add(formTitle, BorderLayout.WEST); heading.add(back, BorderLayout.EAST); form.add(heading, BorderLayout.NORTH);
 
-        JPanel body = new JPanel(new BorderLayout(0, UiSpacing.SM)); body.setOpaque(false);
-        JPanel fields = new JPanel(new BorderLayout(0, UiSpacing.SM)); fields.setOpaque(false);
+        JPanel body = new FormStack();
         JPanel transaction = cardPanel(); transaction.setLayout(new GridBagLayout());
         GridBagConstraints c = constraints();
-        addField(transaction, c, 0, 0, "Tanggal *", saleDate);
-        JLabel number = new JLabel("Dibuat otomatis setelah disimpan"); number.setForeground(UiColors.TEXT_SECONDARY);
-        addField(transaction, c, 1, 0, "No. Transaksi", number);
-        fields.add(transaction, BorderLayout.NORTH);
+        addField(transaction, c, 0, 0, "Tanggal *", ValidationField.wrap(saleDate));
+        transactionNumber.setForeground(UiColors.TEXT_SECONDARY);
+        addField(transaction, c, 1, 0, "No. Transaksi", transactionNumber);
+        body.add(transaction); body.add(Box.createVerticalStrut(UiSpacing.SM));
 
         JPanel entry = cardPanel(); entry.setLayout(new GridBagLayout()); c = constraints();
-        addField(entry, c, 0, 0, "Barang *", product);
-        stockAvailable.setFont(UiTypography.SMALL); stockAvailable.setForeground(UiColors.TEXT_SECONDARY);
-        stockAvailable.getAccessibleContext().setAccessibleName("Stok tersedia untuk barang terpilih");
-        addField(entry, c, 1, 0, "Jumlah *", quantity);
-        addField(entry, c, 2, 0, "Harga Jual *", salePrice);
+        addField(entry, c, 0, 0, "Barang *", ValidationField.wrap(product));
+        addField(entry, c, 1, 0, "Jumlah *", ValidationField.wrap(quantity));
+        addField(entry, c, 2, 0, "Harga Jual *", ValidationField.wrap(salePrice));
         c.gridx = 3; c.gridy = 1; c.weightx = 0; c.fill = GridBagConstraints.NONE; c.anchor = GridBagConstraints.LINE_END;
         entry.add(addItemButton, c);
         c.gridx = 0; c.gridy = 2; c.gridwidth = 4; c.weightx = 1; c.fill = GridBagConstraints.HORIZONTAL;
-        c.anchor = GridBagConstraints.LINE_START;
-        JPanel hints = new JPanel(new WrappingFlowLayout());
-        hints.setOpaque(false);
-        hints.add(stockAvailable);
-        entryError.setFont(UiTypography.SMALL); entryError.setForeground(UiColors.DANGER); hints.add(entryError);
-        entry.add(hints, c);
-        fields.add(entry, BorderLayout.CENTER);
-        body.add(fields, BorderLayout.NORTH);
+        entryError.setFont(UiTypography.SMALL); entryError.setForeground(UiColors.DANGER); entry.add(entryError, c);
+        c.gridy++; entry.add(stockChip, c);
+        body.add(entry); body.add(Box.createVerticalStrut(UiSpacing.SM));
 
         JPanel details = cardPanel(); details.setLayout(new BorderLayout(UiSpacing.SM, UiSpacing.SM));
         JLabel detailsTitle = new JLabel("Daftar Barang"); detailsTitle.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
         details.add(detailsTitle, BorderLayout.NORTH);
-        JScrollPane itemScroll = TableStyle.scrollPane(new JScrollPane(itemsTable));
-        itemScroll.setPreferredSize(new Dimension(0, UiSpacing.PURCHASE_TABLE_HEIGHT)); details.add(itemScroll, BorderLayout.CENTER);
-        body.add(details, BorderLayout.CENTER);
+        details.add(TransactionLayout.items(itemsTable), BorderLayout.CENTER);
+        body.add(details);
         JScrollPane scroll = new JScrollPane(body); scroll.setBorder(null); scroll.setOpaque(false); scroll.getViewport().setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(UiSpacing.MD); form.add(scroll, BorderLayout.CENTER);
         statusMessage.setFont(UiTypography.SMALL); statusMessage.setForeground(UiColors.DANGER);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiSpacing.SM, 0)); actions.setOpaque(false);
-        actions.add(cancelButton); actions.add(saveButton);
-        JPanel summary = new JPanel(new GridBagLayout());
-        summary.setOpaque(false);
-        GridBagConstraints sc = constraints();
-        sc.insets = new Insets(0, 0, 0, UiSpacing.SM);
-        JLabel totalCaption = new JLabel("TOTAL PENJUALAN");
-        totalCaption.setForeground(UiColors.TEXT_SECONDARY);
-        sc.gridx = 0; sc.gridy = 0; sc.gridwidth = 4;
-        totalCaption.setFont(UiTypography.TABLE_HEADER);
-        summary.add(totalCaption, sc);
-        sc.gridy++;
-        totalLabel.setFont(UiTypography.TOTAL); totalLabel.setForeground(UiColors.PRIMARY);
-        summary.add(totalLabel, sc);
-        sc.gridy++; sc.gridwidth = 1;
-        summary.add(new JLabel("Estimasi Modal"), sc); sc.gridx++;
-        summary.add(costLabel, sc); sc.gridx++;
-        summary.add(new JLabel("Estimasi Keuntungan"), sc); sc.gridx++;
-        profitLabel.setFont(UiTypography.BUTTON_SMALL);
-        summary.add(profitLabel, sc);
-        JPanel south = cardPanel();
-        south.setLayout(new BorderLayout(UiSpacing.MD, UiSpacing.XS));
-        south.add(summary, BorderLayout.WEST);
-        south.add(actions, BorderLayout.EAST);
-        south.add(statusMessage, BorderLayout.SOUTH);
-        form.add(south, BorderLayout.SOUTH);
-        form.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke("control S"), "save-sale");
-        form.getActionMap().put("save-sale", new javax.swing.AbstractAction() {
-            @Override public void actionPerformed(java.awt.event.ActionEvent event) { saveSale(); }
-        });
+        transactionFooter = TransactionLayout.footer(new JLabel("TOTAL PENJUALAN (OTOMATIS)"), totalLabel,
+                admin ? profitLabel : null, statusMessage, cancelButton, saveButton);
+        form.add(transactionFooter, BorderLayout.SOUTH);
         return form;
     }
 
     private void addSelectedProduct() {
         ProductDto selected = product.getSelectedProduct();
-        if (selected == null) { Toast.show(getRootPane().getLayeredPane(), "Pilih barang dari daftar terlebih dahulu.", Toast.Type.WARNING); product.requestFocusInWindow(); return; }
-        if (selected.stok() == 0) { Toast.show(getRootPane().getLayeredPane(), "Barang habis dan tidak dapat ditambahkan.", Toast.Type.WARNING); return; }
+        if (selected == null) {
+            entryError.setText("Pilih barang dari daftar terlebih dahulu.");
+            ValidationField.reject(product);
+            product.requestFocusInWindow();
+            return;
+        }
+        int available = availableStock(selected);
         int amount;
+        try {
+            amount = Integer.parseInt(quantity.getText().trim());
+            if (amount <= 0) throw new NumberFormatException();
+        } catch (NumberFormatException exception) {
+            entryError.setForeground(UiColors.DANGER);
+            entryError.setText("Jumlah harus berupa bilangan bulat lebih dari 0.");
+            ValidationField.reject(quantity);
+            quantity.requestFocusInWindow();
+            return;
+        }
         BigDecimal price;
         try {
-            amount = Integer.parseInt(quantity.getText().trim()); price = salePrice.getValue();
-            if (amount <= 0 || price.signum() < 0) throw new NumberFormatException();
+            price = salePrice.getValue();
+            if (price.signum() < 0) throw new NumberFormatException();
         } catch (NumberFormatException exception) {
-            entryError.setText("Jumlah harus lebih dari 0 dan harga tidak boleh negatif."); quantity.requestFocusInWindow(); return;
+            entryError.setForeground(UiColors.DANGER);
+            entryError.setText("Harga harus berupa angka nol atau lebih.");
+            ValidationField.reject(salePrice);
+            salePrice.textField().requestFocusInWindow();
+            return;
         }
-        if (amount > selected.stok()) { entryError.setText("Stok " + selected.namaBarang() + " hanya " + selected.stok() + " " + selected.satuan() + "."); return; }
+        if (amount > available) {
+            entryError.setText("Sisa stok " + selected.namaBarang() + " hanya " + available + " " + selected.satuan() + ".");
+            ValidationField.reject(quantity);
+            quantity.requestFocusInWindow();
+            return;
+        }
         itemsModel.add(selected, amount, price);
-        quantity.setText("1"); entryError.setText(" "); statusMessage.setText(" "); product.requestFocusInWindow();
+        draftActive = true;
+        updateProductDisplay(false);
+        quantity.setText("1"); statusMessage.setText(" "); product.requestFocusInWindow();
+    }
+
+    private int availableStock(ProductDto selected) {
+        return itemsModel.rows.stream().filter(line -> line.product.id().equals(selected.id()))
+                .findFirst().map(line -> Math.max(0, selected.stok() - line.quantity)).orElse(selected.stok());
     }
 
     private void updateSelectedProduct() {
@@ -332,15 +352,15 @@ public final class SalePanel extends BasePagePanel {
     private void updateProductDisplay(boolean resetPrice) {
         ProductDto selected = product.getSelectedProduct();
         if (selected == null) {
-            stockAvailable.setText("Stok tersedia: —"); stockAvailable.setForeground(UiColors.TEXT_SECONDARY);
+            stockChip.showStock(null, 0, false);
             if (resetPrice) salePrice.setValue(BigDecimal.ZERO);
             addItemButton.setEnabled(!saving && formOpen); return;
         }
-        stockAvailable.setText("Stok tersedia: " + selected.stok() + " " + selected.satuan());
-        stockAvailable.setForeground(selected.stok() == 0 ? UiColors.DANGER : UiColors.TEXT_SECONDARY);
+        int available = availableStock(selected);
+        if (!savedFeedback) stockChip.showStock(selected, available, false);
         if (resetPrice) salePrice.setValue(selected.hargaJual());
-        entryError.setText(selected.stok() == 0 ? "Barang habis dan tidak dapat ditambahkan." : " ");
-        addItemButton.setEnabled(!saving && formOpen && selected.stok() > 0);
+        entryError.setText(available <= 0 ? "Stok yang bisa ditambahkan sudah habis." : " ");
+        addItemButton.setEnabled(!saving && formOpen && available > 0);
     }
 
     public void openNewSale() {
@@ -348,7 +368,7 @@ public final class SalePanel extends BasePagePanel {
         timeoutUncertain = false; createButton.setText("Penjualan Baru");
         saleDate.setDate(LocalDate.now()); itemsModel.clear(); statusMessage.setText(" "); entryError.setText(" ");
         product.setSelectedItem(null); quantity.setText("1"); salePrice.setValue(BigDecimal.ZERO);
-        stockAvailable.setText("Stok tersedia: —"); stockAvailable.setForeground(UiColors.TEXT_SECONDARY);
+        resetSavedFeedback();
         updateSelectedProduct();
         saveButton.setText("Simpan Penjualan"); saveButton.setEnabled(false); setFormEnabled(true);
         setHeaderAction(null); setFilterAreaVisible(false); setFooter(null);
@@ -369,7 +389,7 @@ public final class SalePanel extends BasePagePanel {
     }
 
     @Override protected void refreshData() {
-        if (formOpen) { if (productsStale) loadProducts(null); }
+        if (formOpen) { if (productsStale && !saving) loadProducts(null); }
         else load(page);
     }
 
@@ -398,25 +418,58 @@ public final class SalePanel extends BasePagePanel {
         }, () -> { }).execute();
     }
 
+    public void saveActiveForm() { saveSale(); }
+
     private void saveSale() {
-        if (saving) return;
-        if (saleDate.getDate() == null) { Toast.show(getRootPane().getLayeredPane(), "Tanggal penjualan wajib diisi.", Toast.Type.WARNING); return; }
+        if (saving || !formOpen) return;
+        if (saleDate.getDate() == null) {
+            statusMessage.setText("Tanggal penjualan wajib diisi.");
+            ValidationField.reject(saleDate);
+            saleDate.getComponentDateTextField().requestFocusInWindow();
+            return;
+        }
         if (itemsTable.isEditing() && !itemsTable.getCellEditor().stopCellEditing()) return;
         if (itemsModel.rows.isEmpty()) { Toast.show(getRootPane().getLayeredPane(), "Tambahkan minimal satu barang.", Toast.Type.WARNING); return; }
         if (!itemsModel.validStock()) { statusMessage.setText(itemsModel.stockError()); saveButton.setEnabled(false); return; }
-        if (itemsModel.hasLoss() && !ConfirmDialog.confirm(this, "Ada barang dijual rugi. Lanjutkan?",
+        if (admin && itemsModel.hasLoss() && !ConfirmDialog.confirm(this, "Ada barang dijual rugi. Lanjutkan?",
                 "Harga jual lebih rendah daripada harga beli untuk salah satu barang.", "Lanjutkan", true)) return;
         BigDecimal estimate = itemsModel.total();
         if (!ConfirmDialog.confirm(this, "Simpan penjualan?", itemsModel.rows.size() + " barang · "
                 + MoneyFormatter.format(estimate) + ". Stok akan berkurang.", "Simpan", false)) return;
         SaleCreateRequest request = new SaleCreateRequest(saleDate.getDate().atTime(LocalDateTime.now().toLocalTime()), itemsModel.requests());
-        saving = true; setFormEnabled(false); saveButton.setText("Menyimpan…");
+        saving = true; setFormEnabled(false); PillButton.saving(saveButton, "Menyimpan…");
+        ProductDto selectedAtSave = product.getSelectedProduct();
+        SaleItemRequest changed = selectedAtSave == null ? null : request.items().stream()
+                .filter(item -> selectedAtSave.id().equals(item.productId())).findFirst().orElse(null);
         new SwingTask<>(() -> saleApi.create(request), result -> {
-            itemsModel.clear(); formOpen = false; draftActive = false;
-            ((CardLayout) pages.getLayout()).show(pages, LIST); restoreListChrome();
-            AppEventBus.publish(AppEventBus.Kind.STOCK); AppEventBus.publish(AppEventBus.Kind.SALE);
-            Toast.show(getRootPane().getLayeredPane(), "Penjualan " + result.nomorTransaksi() + " tersimpan · "
-                    + MoneyFormatter.format(result.total()) + " · keuntungan " + MoneyFormatter.format(result.totalKeuntungan()), Toast.Type.SUCCESS);
+            savedFeedback = true;
+            draftActive = false;
+            transactionNumber.setText(result.nomorTransaksi() + " (Tersimpan)");
+            transactionNumber.setForeground(UiColors.SUCCESS);
+            PillButton.complete(saveButton, "Tersimpan");
+            AppEventBus.publish(AppEventBus.Kind.STOCK);
+            AppEventBus.publish(AppEventBus.Kind.SALE);
+            Toast.show(getRootPane().getLayeredPane(), "Penjualan " + result.nomorTransaksi()
+                    + " tersimpan! Stok otomatis berkurang secara real-time.", Toast.Type.SUCCESS, transactionFooter);
+            if (changed != null) {
+                new SwingTask<>(() -> productApi.findById(changed.productId()), latest -> {
+                    if (savedFeedback) stockChip.showSaved(latest, changed.jumlah(), false);
+                }, error -> {
+                    if (savedFeedback) stockChip.showStock(null, 0, false);
+                }, () -> { }).execute();
+            }
+            savedTimer = new javax.swing.Timer(2000, event -> {
+                resetSavedFeedback();
+                itemsModel.clear();
+                product.setSelectedItem(null);
+                quantity.setText("1");
+                saving = false;
+                setFormEnabled(true);
+                if (productsStale) loadProducts(null);
+                product.requestFocusInWindow();
+            });
+            savedTimer.setRepeats(false);
+            savedTimer.start();
         }, throwable -> {
             if (throwable instanceof ApiException exception && "INSUFFICIENT_STOCK".equals(exception.code())) {
                 statusMessage.setText(exception.getMessage());
@@ -436,11 +489,25 @@ public final class SalePanel extends BasePagePanel {
                         : "Penjualan gagal disimpan. Periksa koneksi server lalu coba lagi.";
                 Toast.show(getRootPane().getLayeredPane(), message, Toast.Type.ERROR);
             }
-        }, () -> { saving = false; saveButton.setText("Simpan Penjualan"); setFormEnabled(true); updateSummary(); }).execute();
+        }, () -> { if (!savedFeedback) { saving = false; resetSavedFeedback(); setFormEnabled(true); } }).execute();
+    }
+
+    private void resetSavedFeedback() {
+        if (savedTimer != null) {
+            savedTimer.stop();
+            savedTimer = null;
+        }
+        if (savedFeedback) saving = false;
+        savedFeedback = false;
+        transactionNumber.setText(AUTO_NUMBER);
+        transactionNumber.setForeground(UiColors.TEXT_SECONDARY);
+        PillButton.style(saveButton, "primary");
+        saveButton.setText("Simpan Penjualan");
     }
 
     private void closeForm() {
-        if (saving) return;
+        if (saving && !savedFeedback) return;
+        if (savedFeedback) resetSavedFeedback();
         if (draftActive && !ConfirmDialog.confirm(this, "Tinggalkan penjualan?", "Data penjualan yang belum disimpan akan dihapus.", "Tinggalkan", true)) return;
         itemsModel.clear(); formVersion++; formOpen = false; draftActive = false;
         ((CardLayout) pages.getLayout()).show(pages, LIST); restoreListChrome();
@@ -449,7 +516,7 @@ public final class SalePanel extends BasePagePanel {
     private void restoreListChrome() { setHeaderAction(createButton); setFilterAreaVisible(true); }
     private void setFormEnabled(boolean enabled) {
         saleDate.setEnabled(enabled); product.setEnabled(enabled); quantity.setEnabled(enabled);
-        salePrice.setEnabled(false); salePrice.textField().setEnabled(false); salePrice.textField().setEditable(false);
+        salePrice.textField().setEnabled(enabled);
         cancelButton.setEnabled(enabled);
         ProductDto selected = product.getSelectedProduct();
         addItemButton.setEnabled(enabled && selected != null && selected.stok() > 0);
@@ -458,12 +525,15 @@ public final class SalePanel extends BasePagePanel {
 
     private void updateSummary() {
         if (updatingSummary) return;
+        if (!savedFeedback) updateProductDisplay(false);
         updatingSummary = true;
         try {
             totalLabel.setText(MoneyFormatter.format(itemsModel.total()));
-            costLabel.setText(MoneyFormatter.format(itemsModel.totalCost()));
-            BigDecimal profit = itemsModel.totalProfit(); profitLabel.setText(MoneyFormatter.format(profit));
-            profitLabel.setForeground(profit.signum() < 0 ? UiColors.DANGER : UiColors.SUCCESS);
+            if (admin) {
+                BigDecimal profit = itemsModel.totalProfit();
+                profitLabel.setText("Estimasi Keuntungan: " + MoneyFormatter.format(profit));
+                profitLabel.setForeground(profit.signum() < 0 ? UiColors.DANGER : UiColors.SUCCESS);
+            }
             statusMessage.setText(itemsModel.validStock() ? " " : itemsModel.stockError());
             saveButton.setEnabled(!saving && !itemsModel.rows.isEmpty() && itemsModel.validStock());
         } finally { updatingSummary = false; }
@@ -496,7 +566,8 @@ public final class SalePanel extends BasePagePanel {
     }
 
     public boolean confirmNavigationAway() {
-        if (saving) return false;
+        if (saving && !savedFeedback) return false;
+        if (savedFeedback) resetSavedFeedback();
         if (draftActive && !ConfirmDialog.confirm(this, "Tinggalkan penjualan?",
                 "Data penjualan yang belum disimpan akan dihapus.", "Tinggalkan", true)) return false;
         itemsModel.clear(); formVersion++; draftActive = false; formOpen = false; timeoutUncertain = false;
@@ -505,7 +576,7 @@ public final class SalePanel extends BasePagePanel {
     }
 
     private void showDetail(SaleDto sale) {
-        new SwingTask<>(() -> saleApi.findById(sale.id()), result -> detailDialog(result).setVisible(true),
+        new SwingTask<>(() -> saleApi.findById(sale.id()), result -> ScrimDialog.show(detailDialog(result)),
                 throwable -> Toast.show(getRootPane().getLayeredPane(), "Detail penjualan gagal dimuat.", Toast.Type.ERROR), () -> { }).execute();
     }
 
@@ -521,14 +592,25 @@ public final class SalePanel extends BasePagePanel {
             item.jumlah(), item.hargaJual(), item.hargaModal(), item.subtotal(), item.keuntungan()}).toArray(Object[][]::new);
         JTable details = new JTable(rows, columns); details.setRowHeight(UiSpacing.NAVIGATION_ITEM_HEIGHT); TableStyle.apply(details); details.setEnabled(false);
         for (int column = 4; column < 8; column++) details.getColumnModel().getColumn(column).setCellRenderer(moneyRenderer());
+        if (!admin) {
+            details.removeColumn(details.getColumnModel().getColumn(7));
+            details.removeColumn(details.getColumnModel().getColumn(5));
+        }
         JPanel bottom = new JPanel(new GridBagLayout()); bottom.setOpaque(false); GridBagConstraints bc = constraints();
         bc.gridx = 0; bc.gridy = 0; bc.weightx = 1; bc.anchor = GridBagConstraints.LINE_END;
-        bottom.add(new JLabel("Total Penjualan"), bc); bc.gridy++; bottom.add(new JLabel("Total Modal"), bc); bc.gridy++; bottom.add(new JLabel("Keuntungan"), bc);
-        bc.gridx = 1; bc.gridy = 0; bc.weightx = 0; bc.insets = new Insets(0, UiSpacing.MD, 0, 0);
-        bottom.add(new JLabel(MoneyFormatter.format(detail.total())), bc); bc.gridy++; bottom.add(new JLabel(MoneyFormatter.format(detail.totalModal())), bc);
-        bc.gridy++; bottom.add(new JLabel(MoneyFormatter.format(detail.totalKeuntungan())), bc);
+        bottom.add(new JLabel("Total Penjualan"), bc);
+        bc.gridx = 1; bc.weightx = 0; bc.insets = new Insets(0, UiSpacing.MD, 0, 0);
+        bottom.add(new JLabel(MoneyFormatter.format(detail.total())), bc);
+        if (admin) {
+            bc.gridx = 0; bc.gridy = 1;
+            bottom.add(new JLabel("Total Modal"), bc); bc.gridy++;
+            bottom.add(new JLabel("Keuntungan"), bc);
+            bc.gridx = 1; bc.gridy = 1;
+            bottom.add(new JLabel(MoneyFormatter.format(detail.totalModal())), bc); bc.gridy++;
+            bottom.add(new JLabel(MoneyFormatter.format(detail.totalKeuntungan())), bc);
+        }
         content.add(meta, BorderLayout.NORTH); content.add(new JScrollPane(details), BorderLayout.CENTER); content.add(bottom, BorderLayout.SOUTH);
-        JButton close = new JButton("Tutup"); close.addActionListener(event -> dialog.dispose());
+        JButton close = new JButton("Tutup"); close.addActionListener(event -> ScrimDialog.close(dialog));
         JPanel outer = new JPanel(new BorderLayout()); outer.setBackground(UiColors.BG_APP); outer.add(content, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT)); actions.setOpaque(false); actions.add(close); outer.add(actions, BorderLayout.SOUTH);
         dialog.setContentPane(outer); dialog.setSize(new Dimension(UiSpacing.PURCHASE_DIALOG_WIDTH, UiSpacing.PURCHASE_DIALOG_HEIGHT));
@@ -545,9 +627,9 @@ public final class SalePanel extends BasePagePanel {
     }
 
     private JPanel cardPanel() {
-        RoundedPanel panel = new RoundedPanel();
-        panel.setShadow(false);
-        panel.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.MD, UiSpacing.SM, UiSpacing.MD));
+        JPanel panel = new JPanel(); panel.setBackground(UiColors.BG_SURFACE);
+        panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiColors.CARD_BORDER),
+                BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.SM, UiSpacing.SM)));
         return panel;
     }
 
@@ -557,19 +639,18 @@ public final class SalePanel extends BasePagePanel {
     }
 
     private void addField(JPanel panel, GridBagConstraints c, int col, int row, String label, Component field) {
-        c.gridx = col; c.gridy = row * 2; c.weightx = field == product ? 4 : 1;
+        c.gridx = col; c.gridy = row * 2; c.weightx = 1;
         if (!label.isBlank()) {
-            JLabel title = new JLabel(label);
-            title.setFont(UiTypography.SMALL);
-            title.setLabelFor(field);
+            JLabel title = new JLabel(label); title.setFont(UiTypography.SMALL);
+            title.setLabelFor(field instanceof javax.swing.JLayer<?> layer ? layer.getView() : field);
             panel.add(title, c);
         }
-        c.gridy++; if (field instanceof JComponent component) component.setPreferredSize(new Dimension(0, UiSpacing.INPUT_HEIGHT));
+        c.gridy++; if (field instanceof JComponent component) component.setPreferredSize(new Dimension(0, UIScale.scale(UiSpacing.INPUT_HEIGHT)));
         panel.add(field, c);
     }
 
     private static DatePicker datePicker() {
-        DatePickerSettings settings = new DatePickerSettings(); settings.setLocale(Locale.forLanguageTag("id-ID")); DatePicker picker = new DatePicker(settings); PillButton.styleCalendar(picker); return picker;
+        DatePickerSettings settings = new DatePickerSettings(); DateRangeDialog.format(settings); DatePicker picker = new DatePicker(settings); PillButton.styleCalendar(picker); return picker;
     }
 
     private DefaultTableCellRenderer moneyRenderer() {
@@ -596,7 +677,7 @@ public final class SalePanel extends BasePagePanel {
     private final class RemoveItemEditor extends AbstractCellEditor implements TableCellEditor {
         private final JButton button = new JButton("Hapus"); private int row;
         private RemoveItemEditor() {
-            PillButton.small(button, "danger-link"); button.addActionListener(event -> { fireEditingStopped(); itemsModel.remove(row); }); }
+            PillButton.small(button, "remove"); button.addActionListener(event -> { fireEditingStopped(); itemsModel.remove(row); }); }
         @Override public Component getTableCellEditorComponent(JTable source, Object value, boolean selected, int row, int column) {
             this.row = source.convertRowIndexToModel(row); return button;
         }
@@ -610,11 +691,15 @@ public final class SalePanel extends BasePagePanel {
             super.getTableCellRendererComponent(source, value, selected, focused, row, column);
             setForeground(selected ? source.getSelectionForeground() : source.getForeground());
             int modelRow = source.convertRowIndexToModel(row); SaleLine line = itemsModel.rows.get(modelRow);
-            setBackground(selected ? source.getSelectionBackground() : line.isLoss() ? UiColors.LOW_STOCK_BG : source.getBackground());
+            setBackground(selected ? source.getSelectionBackground() : admin && line.isLoss() ? UiColors.LOW_STOCK_BG : source.getBackground());
             if (!selected && (line.stockError || line.quantity > line.product.stok())) setBackground(UiColors.DANGER_BG);
             if (!selected && renderedColumn == 4 && line.quantity > line.product.stok()) setForeground(UiColors.DANGER);
+            if (renderedColumn == 1) setFont(UiTypography.CODE);
+            if (renderedColumn == 2 || renderedColumn == 4 || renderedColumn == 6) setFont(UiTypography.BUTTON_SMALL);
+            if (renderedColumn == 4) setText(line.quantity + " " + line.product.satuan());
             if (value instanceof BigDecimal money) { setHorizontalAlignment(SwingConstants.RIGHT); setText(MoneyFormatter.format(money)); }
-            setToolTipText(line.quantity > line.product.stok() ? "Stok hanya " + line.product.stok() + " " + line.product.satuan() : null);
+            setToolTipText(line.quantity > line.product.stok() ? "Stok hanya " + line.product.stok() + " " + line.product.satuan()
+                    : TableStyle.tooltip(source, this, column));
             return this;
         }
     }
@@ -632,12 +717,12 @@ public final class SalePanel extends BasePagePanel {
                 case 6 -> item.price.multiply(BigDecimal.valueOf(item.quantity)); default -> "Hapus"; };
         }
         @Override public Class<?> getColumnClass(int column) { return column == 5 || column == 6 ? BigDecimal.class : Object.class; }
-        @Override public boolean isCellEditable(int row, int column) { return column == 4 || column == 5 || column == 7; }
+        @Override public boolean isCellEditable(int row, int column) { return column == 4 || admin && column == 5 || column == 7; }
         @Override public void setValueAt(Object value, int row, int column) {
             SaleLine item = rows.get(row);
             try {
                 if (column == 4) { int amount = Integer.parseInt(value.toString().trim()); if (amount < 1) throw new NumberFormatException(); item.quantity = amount; }
-                if (column == 5) { BigDecimal price = parseMoney(value.toString()); if (price.signum() < 0) throw new NumberFormatException(); item.price = price.setScale(2, java.math.RoundingMode.HALF_UP); }
+                if (admin && column == 5) { BigDecimal price = parseMoney(value.toString()); if (price.signum() < 0) throw new NumberFormatException(); item.price = price.setScale(2, java.math.RoundingMode.HALF_UP); }
                 item.stockError = false;
             } catch (NumberFormatException ex) { Toast.show(getRootPane().getLayeredPane(), "Jumlah atau harga tidak valid.", Toast.Type.WARNING); }
             fireTableRowsUpdated(row, row); updateSummary();
@@ -653,7 +738,6 @@ public final class SalePanel extends BasePagePanel {
         private void remove(int row) { if (row >= 0 && row < rows.size()) rows.remove(row); fireTableDataChanged(); updateSummary(); }
         private void clear() { rows.clear(); fireTableDataChanged(); updateSummary(); }
         private BigDecimal total() { return rows.stream().map(line -> line.price.multiply(BigDecimal.valueOf(line.quantity))).reduce(BigDecimal.ZERO, BigDecimal::add); }
-        private BigDecimal totalCost() { return rows.stream().map(line -> line.product.hargaBeli().multiply(BigDecimal.valueOf(line.quantity))).reduce(BigDecimal.ZERO, BigDecimal::add); }
         private BigDecimal totalProfit() { return rows.stream().map(line -> line.price.subtract(line.product.hargaBeli()).multiply(BigDecimal.valueOf(line.quantity))).reduce(BigDecimal.ZERO, BigDecimal::add); }
         private boolean hasLoss() { return rows.stream().anyMatch(SaleLine::isLoss); }
         private boolean validStock() { return rows.stream().allMatch(line -> line.quantity <= line.product.stok()); }
