@@ -391,7 +391,7 @@ public class MainFrame extends JFrame {
         });
         sidebar.add(menuScroll, BorderLayout.CENTER);
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         bottom.setOpaque(false);
         bottom.setBorder(BorderFactory.createEmptyBorder(UiSpacing.SM, UiSpacing.SM, UiSpacing.XS, UiSpacing.SM));
         JLabel version = new JLabel("v1.0");
