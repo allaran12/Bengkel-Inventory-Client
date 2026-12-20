@@ -369,11 +369,17 @@ public class StockAdjustmentPanel extends BasePagePanel {
                 physicalStock.requestFocusInWindow();
                 return;
             }
+            if (next > selected.stok()) {
+                error.setText("Tambah stok melalui Pembelian dari supplier.");
+                ValidationField.reject(physicalStock);
+                return;
+            }
             String detail = selected.namaBarang() + ": " + selected.stok() + " → " + next + " " + selected.satuan()
                     + ". Alasan: " + reasonText;
             if (!ConfirmDialog.confirm(this, "Simpan penyesuaian?", detail, "Simpan", false)) return;
             saving = true; PillButton.saving(save, "Menyimpan…"); product.setEnabled(false); physicalStock.setEnabled(false); reason.setEnabled(false);
-            new SwingTask<>(() -> stockApi.createAdjustment(new StockAdjustmentCreateRequest(selected.id(), next, reasonText)), result -> {
+            var request = new StockAdjustmentCreateRequest(selected.id(), next, reasonText, selected.stok());
+            new SwingTask<>(() -> stockApi.createAdjustment(request), result -> {
                 PillButton.complete(save, "Disimpan");
                 AppEventBus.publish(AppEventBus.Kind.STOCK);
                 javax.swing.Timer close = new javax.swing.Timer(1200, event -> ScrimDialog.close(this));

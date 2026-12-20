@@ -14,5 +14,7 @@ public record DashboardSummaryDto(
     BigDecimal nilaiPenjualan,
     BigDecimal keuntungan,
     List<LowStockItemDto> barangPerluDibeli,
-    List<RecentTransactionDto> transaksiTerbaru
+    List<RecentTransactionDto> transaksiTerbaru,
+    Long selisihStok,
+    Long selisihTransaksi
 ) {}

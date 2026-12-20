@@ -68,6 +68,7 @@ public final class ProfileDrawer extends JPanel {
     private final JTextField filename = new JTextField(17);
     private final JPanel recent = stack();
     private final boolean admin;
+    private final boolean canRestore;
     private final Runnable onRestored;
     private boolean historyLoaded;
     private boolean backingUp;
@@ -79,7 +80,8 @@ public final class ProfileDrawer extends JPanel {
         this.onRestored = onRestored;
         this.backups = new BackupApi(apiClient);
         this.server = apiClient.config().baseUri();
-        this.admin = "ADMIN".equalsIgnoreCase(login.namaRole());
+        this.canRestore = "OWNER".equalsIgnoreCase(login.namaRole());
+        this.admin = canRestore || "ADMIN".equalsIgnoreCase(login.namaRole());
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(UiSpacing.MD, UiSpacing.LG + UiSpacing.DRAWER_SHADOW_WIDTH,
                 UiSpacing.MD, UiSpacing.LG));
@@ -143,7 +145,7 @@ public final class ProfileDrawer extends JPanel {
         JPanel labels = stack();
         addLeft(labels, heading(login.username()));
         labels.add(Box.createVerticalStrut(UiSpacing.XS));
-        addLeft(labels, note(admin ? "Admin" : "Operator"));
+        addLeft(labels, note(login.namaRole()));
         name.add(labels, BorderLayout.CENTER);
         identity.add(name, BorderLayout.CENTER);
         return identity;
@@ -189,7 +191,7 @@ public final class ProfileDrawer extends JPanel {
         JButton restore = action("Pulihkan Data", UiColors.DANGER);
         restore.addActionListener(event -> restore());
         restore.setMaximumSize(new Dimension(Integer.MAX_VALUE, restore.getPreferredSize().height));
-        addLeft(card, restore);
+        if (canRestore) addLeft(card, restore);
         return card;
     }
 

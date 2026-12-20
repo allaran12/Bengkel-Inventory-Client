@@ -88,10 +88,10 @@ public final class ProductComboBox extends JComboBox<ProductDto> {
         Optional<ProductDto> renderedOption = products.stream()
                 .filter(product -> ProductItemRenderer.displayText(product).equalsIgnoreCase(normalized)).findFirst();
         if (renderedOption.isPresent()) return renderedOption;
-        String exact = products.stream().filter(p -> p.kodeBarang().equalsIgnoreCase(normalized)
-                || p.namaBarang().equalsIgnoreCase(normalized)).map(ProductDto::kodeBarang).findFirst().orElse(null);
-        if (exact != null) return products.stream().filter(p -> p.kodeBarang().equals(exact)).findFirst();
-        return products.stream().filter(p -> ProductItemRenderer.matches(p, normalized)).findFirst();
+        var barcode = products.stream().filter(p -> p.kodeBarang().equalsIgnoreCase(normalized)).findFirst();
+        if (barcode.isPresent()) return barcode;
+        var matches = products.stream().filter(p -> ProductItemRenderer.matches(p, normalized)).limit(2).toList();
+        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
     }
 
 }

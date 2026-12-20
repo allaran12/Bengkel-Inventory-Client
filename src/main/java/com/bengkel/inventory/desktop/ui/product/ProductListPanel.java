@@ -15,7 +15,6 @@ import com.formdev.flatlaf.util.UIScale;
 import com.bengkel.inventory.desktop.config.UiTypography;
 import com.bengkel.inventory.desktop.dto.CategoryDto;
 import com.bengkel.inventory.desktop.dto.PageDto;
-import com.bengkel.inventory.desktop.dto.ProductCreateRequest;
 import com.bengkel.inventory.desktop.dto.ProductDto;
 import com.bengkel.inventory.desktop.dto.ProductUpdateRequest;
 import com.bengkel.inventory.desktop.dto.SupplierDto;
@@ -114,6 +113,7 @@ public class ProductListPanel extends BasePagePanel {
     private int requestSequence;
     private boolean updatingFilters;
     private final boolean canEdit;
+    private final boolean owner;
 
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi) {
         this(productApi, categoryApi, supplierApi, null);
@@ -132,14 +132,15 @@ public class ProductListPanel extends BasePagePanel {
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
             Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements,
             boolean canEdit) {
-        this(productApi, categoryApi, supplierApi, onPurchase, onAdjustment, onMovements, canEdit, null, null);
+        this(productApi, categoryApi, supplierApi, onPurchase, onAdjustment, onMovements, canEdit, null, null, false);
     }
 
     public ProductListPanel(ProductApi productApi, CategoryApi categoryApi, SupplierApi supplierApi,
             Consumer<ProductDto> onPurchase, Consumer<ProductDto> onAdjustment, Consumer<ProductDto> onMovements,
-            boolean canEdit, Runnable showCategories, Runnable showSuppliers) {
+            boolean canEdit, Runnable showCategories, Runnable showSuppliers, boolean owner) {
         super("Data Barang", "Kelola barang, harga, dan stok minimum.");
         this.canEdit = canEdit;
+        this.owner = owner;
         this.showCategories = showCategories;
         this.showSuppliers = showSuppliers;
         this.productApi = productApi;
@@ -149,9 +150,8 @@ public class ProductListPanel extends BasePagePanel {
         this.onAdjustment = onAdjustment;
         this.onMovements = onMovements;
         emptyState = new EmptyStatePanel("Barang belum ditemukan",
-                canEdit ? "Coba ubah kata pencarian atau filter, atau tambahkan barang baru."
-                        : "Coba ubah kata pencarian atau filter.",
-                canEdit ? "Tambah Barang" : null, () -> editProduct(null));
+                canEdit ? "Gunakan Pembelian untuk menerima barang dari supplier." : "Coba ubah pencarian atau filter.",
+                null, null);
         errorState = new JPanel(new BorderLayout());
         searchTimer = new Timer(350, event -> load(0));
         searchTimer.setRepeats(false);
@@ -168,12 +168,6 @@ public class ProductListPanel extends BasePagePanel {
     @Override protected boolean isAffected(AppEventBus.DataChanged event) { return true; }
 
     private void buildPage() {
-        JButton addButton = new JButton("+ Tambah Barang");
-        PillButton.style(addButton, "primary");
-        addButton.setFont(UiTypography.BODY.deriveFont(java.awt.Font.BOLD));
-        addButton.getAccessibleContext().setAccessibleName("Tambah barang baru");
-        addButton.addActionListener(event -> editProduct(null));
-
         searchField.setToolTipText("Cari kode atau nama barang");
         searchField.getAccessibleContext().setAccessibleName("Cari kode atau nama barang");
         searchField.putClientProperty("JTextField.placeholderText", "Cari kode atau nama barang");
@@ -213,7 +207,6 @@ public class ProductListPanel extends BasePagePanel {
         if (canEdit) {
             configureCount(categoryCount, showCategories, filters);
             configureCount(supplierCount, showSuppliers, filters);
-            filters.add(addButton);
         }
         setFilter(filters);
 
@@ -427,7 +420,7 @@ public class ProductListPanel extends BasePagePanel {
         ScrimDialog.show(new ProductFormDialog(product, () -> {
             AppEventBus.publish(AppEventBus.Kind.PRODUCT);
             Toast.show(getRootPane().getLayeredPane(),
-                    product == null ? "Barang berhasil ditambahkan." : "Barang berhasil diperbarui.", Toast.Type.SUCCESS);
+                    "Barang berhasil diperbarui.", Toast.Type.SUCCESS);
         }));
     }
 
@@ -456,7 +449,7 @@ public class ProductListPanel extends BasePagePanel {
         private final JSpinner minimumStock = new JSpinner(new SpinnerNumberModel(0, 0, Integer.MAX_VALUE, 1));
         private final JLabel currentStock = new JLabel();
         private final JLabel priceWarning = new JLabel("Harga jual lebih rendah dari harga beli");
-        private final JLabel historyInfo = new JLabel("Perubahan harga akan tercatat di riwayat harga.");
+        private final JLabel historyInfo = new JLabel("Harga terkunci per barcode. Modal berbeda perlu barcode baru.");
         private final JLabel error = new JLabel(" ");
         private final JButton save = new JButton("Simpan");
         private boolean categoriesReady;
@@ -464,7 +457,7 @@ public class ProductListPanel extends BasePagePanel {
 
         private ProductFormDialog(ProductDto initialProduct, Runnable onSaved) {
             super((Window) SwingUtilities.getWindowAncestor(ProductListPanel.this),
-                    initialProduct == null ? "Tambah Barang" : "Ubah Barang", ModalityType.APPLICATION_MODAL);
+                    "Ubah Barang", ModalityType.APPLICATION_MODAL);
             this.initialProduct = initialProduct;
             this.onSaved = onSaved;
             category.setRenderer(new NamedItemRenderer<>(CategoryOption::name, "Pilih kategori…"));
@@ -488,8 +481,12 @@ public class ProductListPanel extends BasePagePanel {
             addField(form, constraints, "Kategori *", category);
             unit.setEditable(true);
             addField(form, constraints, "Satuan *", unit);
-            addField(form, constraints, "Harga Beli *", purchasePrice);
-            addField(form, constraints, "Harga Jual *", salePrice);
+            purchasePrice.textField().setEditable(false);
+            salePrice.textField().setEditable(false);
+            addField(form, constraints, "Harga beli", purchasePrice);
+            addField(form, constraints, "Harga eceran", salePrice);
+            addField(form, constraints, "Harga berlaku", new JLabel(!initialProduct.hargaDisetujui()
+                    ? "Menunggu Owner" : MoneyFormatter.format(initialProduct.effectivePrice())));
             priceWarning.setForeground(UiColors.LOW_STOCK);
             priceWarning.setBackground(UiColors.LOW_STOCK_BG);
             priceWarning.setOpaque(true);
@@ -593,17 +590,14 @@ public class ProductListPanel extends BasePagePanel {
             }, throwable -> {
                 error.setText("Kategori gagal dimuat: " + readableError(throwable));
             }, () -> { }).execute();
-            if (initialProduct == null) {
+            new SwingTask<>(() -> productApi.findById(initialProduct.id()), result -> {
+                current = result;
                 productReady = true;
                 enableWhenReady();
-            } else {
-                new SwingTask<>(() -> productApi.findById(initialProduct.id()), result -> {
-                    populate(result);
-                    productReady = true;
-                    enableWhenReady();
-                }, throwable -> error.setText("Detail barang gagal dimuat: " + readableError(throwable)), () -> { }).execute();
-            }
+            }, throwable -> error.setText("Detail barang gagal dimuat: " + readableError(throwable)), () -> { }).execute();
         }
+
+        private ProductDto current;
 
         private String readableError(Throwable throwable) {
             return throwable instanceof ApiException apiException ? apiException.getMessage()
@@ -611,7 +605,10 @@ public class ProductListPanel extends BasePagePanel {
         }
 
         private void enableWhenReady() {
-            save.setEnabled(categoriesReady && productReady);
+            if (categoriesReady && productReady) {
+                populate(current);
+                save.setEnabled(true);
+            }
         }
 
         private void populate(ProductDto product) {
@@ -629,7 +626,7 @@ public class ProductListPanel extends BasePagePanel {
             purchasePrice.setValue(product.hargaBeli());
             salePrice.setValue(product.hargaJual());
             minimumStock.setValue(product.stokMinimum());
-            currentStock.setText(product.stok() + " " + product.satuan() + " · Ubah stok melalui Penyesuaian Stok");
+            currentStock.setText(product.stok() + " " + product.satuan() + " · Stok masuk melalui Pembelian");
             updatePriceWarning();
         }
 
@@ -637,11 +634,6 @@ public class ProductListPanel extends BasePagePanel {
             String codeValue = code.getText().trim();
             String nameValue = name.getText().trim();
             String unitValue = String.valueOf(unit.getEditor().getItem()).trim();
-            if (initialProduct == null && codeValue.isBlank()) {
-                error.setText("Kode barang wajib diisi.");
-                code.requestFocusInWindow();
-                return;
-            }
             if (nameValue.isBlank()) {
                 error.setText("Nama barang wajib diisi.");
                 name.requestFocusInWindow();
@@ -678,9 +670,7 @@ public class ProductListPanel extends BasePagePanel {
             int min = (Integer) minimumStock.getValue();
             save.setEnabled(false);
             error.setText(" ");
-            new SwingTask<>(() -> initialProduct == null
-                    ? productApi.create(new ProductCreateRequest(codeValue, nameValue, categoryId, unitValue, buy, sell, min))
-                    : productApi.update(initialProduct.id(), new ProductUpdateRequest(nameValue, categoryId, unitValue, buy, sell, min)),
+            new SwingTask<>(() -> productApi.update(initialProduct.id(), new ProductUpdateRequest(nameValue, categoryId, unitValue, buy, sell, min)),
                     result -> {
                         ScrimDialog.close(this);
                         AppEventBus.publish(AppEventBus.Kind.PRODUCT);
@@ -694,7 +684,7 @@ public class ProductListPanel extends BasePagePanel {
                             error.setText(exception.errors().get(0).message());
                         } else if (throwable instanceof ApiException exception
                                 && "INVALID_TRANSACTION".equals(exception.code())) {
-                            error.setText("Kategori yang dipilih tidak aktif. Pilih kategori lain.");
+                            error.setText(exception.getMessage());
                         } else {
                             error.setText("Barang gagal disimpan. Periksa koneksi lalu coba lagi.");
                         }
@@ -719,7 +709,8 @@ public class ProductListPanel extends BasePagePanel {
         @Override public Component getTableCellRendererComponent(JTable source, Object value, boolean selected,
                 boolean focused, int row, int column) {
             ProductDto product = tableModel.rowAt(source.convertRowIndexToModel(row));
-            edit.setToolTipText("Ubah " + product.namaBarang());
+            edit.setText(actionLabel(product));
+            edit.setToolTipText(actionLabel(product) + " · " + product.namaBarang());
             setBackground(rowColor(product, selected));
             return this;
         }
@@ -738,25 +729,37 @@ public class ProductListPanel extends BasePagePanel {
             panel.add(more);
             edit.addActionListener(event -> {
                 fireEditingStopped();
-                editProduct(product);
+                if (owner) ScrimDialog.show(new PriceDialog(ProductListPanel.this, productApi, product));
+                else editProduct(product);
             });
             more.addActionListener(event -> {
-                fireEditingStopped();
                 showActions(product, more);
+                fireEditingStopped();
             });
         }
 
         @Override public Component getTableCellEditorComponent(JTable source, Object value, boolean selected,
                 int row, int column) {
             product = tableModel.rowAt(source.convertRowIndexToModel(row));
+            edit.setText(actionLabel(product));
             return panel;
         }
 
         @Override public Object getCellEditorValue() { return null; }
     }
 
+    private String actionLabel(ProductDto product) {
+        if (!owner) return "Ubah";
+        return product.hargaDisetujui() ? "Harga" : "Setujui";
+    }
+
     private void showActions(ProductDto product, Component anchor) {
         JPopupMenu menu = new JPopupMenu();
+        if (owner) {
+            JMenuItem editData = new JMenuItem("Ubah data barang");
+            editData.addActionListener(event -> editProduct(product));
+            menu.add(editData);
+        }
         JMenuItem movements = new JMenuItem("Lihat mutasi stok");
         movements.setEnabled(onMovements != null);
         movements.setToolTipText(onMovements == null ? "Segera tersedia" : "Lihat mutasi untuk " + product.namaBarang());
@@ -779,7 +782,8 @@ public class ProductListPanel extends BasePagePanel {
         JMenuItem status = new JMenuItem("INACTIVE".equals(product.status()) ? "Aktifkan" : "Nonaktifkan");
         status.addActionListener(event -> changeStatus(product));
         menu.add(status);
-        menu.show(anchor, 0, anchor.getHeight());
+        var position = SwingUtilities.convertPoint(anchor, 0, anchor.getHeight(), table);
+        menu.show(table, position.x, position.y);
     }
 
     private Color rowColor(ProductDto product, boolean selected) {
@@ -820,7 +824,9 @@ public class ProductListPanel extends BasePagePanel {
                     setHorizontalAlignment(SwingConstants.RIGHT);
                 }
                 case 5 -> {
-                    setText(MoneyFormatter.format(product.hargaJual()));
+                    setText(product.hargaDisetujui() ? MoneyFormatter.format(product.effectivePrice()) : "Menunggu Owner");
+                    if (!product.hargaDisetujui()) setForeground(UiColors.LOW_STOCK);
+                    else if (product.hargaDiskon() != null) setForeground(UiColors.SUCCESS);
                     setHorizontalAlignment(SwingConstants.RIGHT);
                 }
                 case 6 -> {

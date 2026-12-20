@@ -50,16 +50,13 @@ public class MoneyField extends RoundedPanel {
     }
 
     public BigDecimal getValue() {
-        String value = amount.getText().trim().replace(" ", "");
-        if (value.isEmpty()) {
-            return BigDecimal.ZERO;
+        String value = amount.getText().strip();
+        if (!value.matches("(?:[0-9]+|[0-9]{1,3}(?:\\.[0-9]{3})+)(?:,[0-9]{1,2})?")) {
+            throw new NumberFormatException("Gunakan format 12.500,50");
         }
-        if (value.contains(",")) {
-            value = value.replace(".", "").replace(',', '.');
-        } else if (value.matches("\\d{1,3}(\\.\\d{3})+")) {
-            value = value.replace(".", "");
-        }
-        return new BigDecimal(value);
+        BigDecimal parsed = new BigDecimal(value.replace(".", "").replace(',', '.'));
+        if (parsed.precision() - parsed.scale() > 13) throw new NumberFormatException("Nilai terlalu besar");
+        return parsed;
     }
 
     public void setValue(BigDecimal value) {

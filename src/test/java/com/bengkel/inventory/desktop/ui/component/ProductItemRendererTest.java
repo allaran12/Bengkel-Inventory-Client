@@ -13,7 +13,7 @@ class ProductItemRendererTest {
     @Test
     void displaysProductLabelAndEmptyPlaceholder() {
         ProductDto product = new ProductDto(1L, "KG-01", "Filter Oli", 2L, "Filter",
-                "pcs", BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, true, "ACTIVE", null);
+                "pcs", BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, true, "ACTIVE", null, null, true);
         ProductItemRenderer renderer = new ProductItemRenderer();
 
         assertEquals("KG-01 \u2014 Filter Oli (0 pcs)", ProductItemRenderer.displayText(product));

@@ -198,7 +198,7 @@ public class MainFrame extends JFrame {
                             }, "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : this::openStockAdjustment,
                             "OPERATOR".equalsIgnoreCase(login.namaRole()) ? null : this::openStockMovements,
                             !"OPERATOR".equalsIgnoreCase(login.namaRole()),
-                            () -> showPage("Kategori"), () -> showPage("Supplier"));
+                            () -> showPage("Kategori"), () -> showPage("Supplier"), "OWNER".equalsIgnoreCase(login.namaRole()));
                     default -> createPlaceholder(item.page());
                 };
                 pagePanels.put(item.page(), panel);
@@ -250,13 +250,14 @@ public class MainFrame extends JFrame {
 
     private PurchasePanel createPurchasePanel() {
         purchasePanel = new PurchasePanel(new com.bengkel.inventory.desktop.api.PurchaseApi(apiClient),
-                new SupplierApi(apiClient), new com.bengkel.inventory.desktop.api.ProductApi(apiClient));
+                new SupplierApi(apiClient), new com.bengkel.inventory.desktop.api.ProductApi(apiClient),
+                new CategoryApi(apiClient), "OWNER".equalsIgnoreCase(login.namaRole()));
         return purchasePanel;
     }
 
     private SalePanel createSalePanel() {
         salePanel = new SalePanel(new com.bengkel.inventory.desktop.api.SaleApi(apiClient),
-                new com.bengkel.inventory.desktop.api.ProductApi(apiClient), "ADMIN".equalsIgnoreCase(login.namaRole()));
+                new com.bengkel.inventory.desktop.api.ProductApi(apiClient), !"OPERATOR".equalsIgnoreCase(login.namaRole()));
         return salePanel;
     }
 
@@ -453,7 +454,7 @@ public class MainFrame extends JFrame {
         connection.add(connectivity);
         JPanel identity = new JPanel(new GridLayout(0, 1, 0, 0)); identity.setOpaque(false);
         JLabel username = PlainText.label(login.username()); username.setFont(UiTypography.SMALL.deriveFont(Font.BOLD)); username.setForeground(UiColors.TEXT_PRIMARY);
-        JLabel role = new JLabel("ADMIN".equalsIgnoreCase(login.namaRole()) ? "Admin" : "Operator"); role.setFont(UiTypography.SMALL); role.setForeground(UiColors.TEXT_SECONDARY);
+        JLabel role = new JLabel(login.namaRole()); role.setFont(UiTypography.SMALL); role.setForeground(UiColors.TEXT_SECONDARY);
         identity.add(username); identity.add(role);
         JButton profile = new JButton();
         profileButton = profile;

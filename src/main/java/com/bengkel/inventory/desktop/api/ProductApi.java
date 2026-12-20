@@ -2,7 +2,6 @@ package com.bengkel.inventory.desktop.api;
 
 import com.bengkel.inventory.desktop.dto.ApiResponse;
 import com.bengkel.inventory.desktop.dto.PageDto;
-import com.bengkel.inventory.desktop.dto.ProductCreateRequest;
 import com.bengkel.inventory.desktop.dto.ProductDto;
 import com.bengkel.inventory.desktop.dto.ProductStatusRequest;
 import com.bengkel.inventory.desktop.dto.ProductUpdateRequest;
@@ -32,16 +31,16 @@ public class ProductApi {
         return apiClient.get(path.toString(), PAGE_RESPONSE);
     }
 
-    public ProductDto create(ProductCreateRequest request) {
-        return apiClient.post("/api/products", request, PRODUCT_RESPONSE);
-    }
-
     public ProductDto findById(long id) {
         return apiClient.get("/api/products/" + id, PRODUCT_RESPONSE);
     }
 
     public ProductDto update(long id, ProductUpdateRequest request) {
         return apiClient.put("/api/products/" + id, request, PRODUCT_RESPONSE);
+    }
+
+    public ProductDto approvePrices(long id, com.bengkel.inventory.desktop.dto.ProductPricesRequest request) {
+        return apiClient.put("/api/products/" + id + "/prices", request, PRODUCT_RESPONSE);
     }
 
     public ProductDto changeStatus(long id, String status) {

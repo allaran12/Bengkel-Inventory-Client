@@ -1,5 +1,18 @@
 # AGENT.md — Pedoman Teknis Sistem Inventaris Bengkel
 
+## Revisi alur persediaan dan pendapatan (20 Desember 2026)
+
+Bagian ini menggantikan ketentuan lama yang bertentangan di bawah.
+
+- Pembelian menerima barang baru beserta kode unik, kategori, satuan, harga dan stok minimum dalam satu transaksi. Tidak ada tombol tambah di Data Barang. Barang dengan harga beli berbeda mendapat barcode dan ID baru. Stok masuk hanya dari pembelian supplier. Opname hanya mencatat saldo sama atau lebih kecil dengan alasan.
+- Supplier tetap memakai PK id. Nama dinormalisasi dan dijaga unik. UI menampilkan nama dan ID. Riwayat lama dengan nama ganda dipertahankan.
+- Harga grosir adalah total satu baris pembelian dari supplier. Modal per unit = total dibagi jumlah (HALF_UP, dua desimal). Simpan total asli pada purchase_details.subtotal. products.selisih_modal menyimpan sisa pembulatan persediaan. Saat penjualan, biaya dialokasikan proporsional dari saldo aktual. sale_details.total_modal menyimpan biaya persis.
+- Harga manual tetap di products.harga_jual. Diskon nominal per unit berdiri sendiri di products.harga_diskon dan dapat dikosongkan Owner. products.harga_disetujui mengunci penjualan barcode baru dari Admin sampai Owner menyetujui. PUT /api/products/{id}/prices menerima hargaJual, diskonAktif, hargaDiskon opsional, hanya Owner. Penjualan lama tetap memakai harga asli.
+- Server memverifikasi harga, menghitung ulang jumlah uang, menggunakan waktu server untuk penjualan dan menyimpan harga final di detail. Edit data umum tidak dapat mengubah modal atau tarif. Dashboard membandingkan jumlah uang dengan rincian dan stok dengan mutasi.
+- purchases.referensi dan sales.referensi menyimpan referensi formulir opsional, 32 karakter heksadesimal dan unik per jenis transaksi. ID utama tetap BIGINT. Pengiriman ulang draft yang sama tidak boleh menggandakan transaksi.
+- Owner menetapkan harga awal melalui pembelian barcode baru dan memegang akses pemulihan. Admin dapat menerima barang baru dengan usulan harga dan membeli ulang barang yang ada. Operator menjual dengan tarif yang sama. Tidak ada akun Owner dengan kata sandi bawaan.
+
+
 > Dokumen ini wajib dibaca oleh setiap developer dan AI coding agent sebelum menulis kode.
 > Sumber kebutuhan bisnis: `PRD.md` versi 1.0. Jika dokumen ini bertentangan dengan PRD, **PRD yang berlaku** dan dokumen ini harus diperbarui.
 

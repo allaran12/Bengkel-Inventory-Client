@@ -90,6 +90,7 @@ public final class DashboardPanel extends BasePagePanel {
     private final RefreshIcon refreshIcon = new RefreshIcon();
     private final JButton refreshButton = new PillButton.IconButton("Muat ulang", refreshIcon);
     private Animation refreshMotion;
+    private final JLabel reconciliation = new JLabel();
     private final JPanel cardsPanel = new JPanel(new GridLayout(2, 3, UIScale.scale(UiSpacing.MD), UIScale.scale(UiSpacing.MD)));
     private final LoadingDelay shimmerDelay = new LoadingDelay(300);
     private Animation shimmer;
@@ -231,14 +232,19 @@ public final class DashboardPanel extends BasePagePanel {
         if (recordPurchase != null) purchaseCard = addCard("Total Pembelian", "purchase.svg", "Pembelian");
         saleCard = addCard("Total Penjualan", "sale.svg", "Penjualan");
         if (recordPurchase != null) {
-            profitCard = addCard("Estimasi Keuntungan", "report.svg", "Laporan");
+            profitCard = addCard("Laba Kotor", "report.svg", "Laporan");
             profitCard.setToolTipText("Penjualan dikurangi harga modal saat transaksi");
         }
 
         content.setOpaque(false);
         cardsPanel.setOpaque(false);
         tablesPanel.setOpaque(false);
-        content.add(cardsPanel, BorderLayout.NORTH);
+        JPanel overview = new JPanel(new BorderLayout(0, UiSpacing.SM));
+        overview.setOpaque(false);
+        overview.add(cardsPanel, BorderLayout.CENTER);
+        reconciliation.setFont(UiTypography.SMALL);
+        if (recordPurchase != null) overview.add(reconciliation, BorderLayout.SOUTH);
+        content.add(overview, BorderLayout.NORTH);
         content.add(tablesPanel, BorderLayout.CENTER);
         dashboardScroller = TableStyle.scrollPane(new JScrollPane(content));
         dashboardScroller.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -329,6 +335,18 @@ public final class DashboardPanel extends BasePagePanel {
         if (purchaseCard != null) purchaseCard.showValue(summary.nilaiPembelian(), MoneyFormatter::format, "Pada periode ini");
         saleCard.showValue(summary.nilaiPenjualan(), MoneyFormatter::format, "Pada periode ini");
         if (profitCard != null) profitCard.showValue(summary.keuntungan(), MoneyFormatter::format, "Berdasarkan transaksi");
+        if (summary.selisihStok() == null || summary.selisihTransaksi() == null) {
+            reconciliation.setText("Pemeriksaan saldo belum tersedia. Perbarui backend.");
+            reconciliation.setForeground(UiColors.LOW_STOCK);
+            renderTables();
+            return;
+        }
+        long stock = summary.selisihStok();
+        long totals = summary.selisihTransaksi();
+        boolean balanced = stock == 0 && totals == 0;
+        reconciliation.setForeground(balanced ? UiColors.SUCCESS : UiColors.DANGER);
+        reconciliation.setText(balanced ? "Stok sesuai mutasi  ·  Total transaksi sesuai rincian periode ini"
+                : "Periksa selisih  ·  " + stock + " saldo stok  ·  " + totals + " transaksi pada periode ini");
         renderTables();
     }
 
